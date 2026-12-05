@@ -32,15 +32,15 @@ export function Card({
 
 export function CardHeader({ title, description, action, className = "" }) {
   return (
-    <div className={`flex items-start justify-between gap-4 mb-3 ${className}`}>
+    <div className={`flex flex-wrap items-start justify-between gap-2 sm:gap-4 mb-3 ${className}`}>
       <div className="min-w-0">
         {title && (
-          <h3 className="text-sm font-semibold text-[var(--text-primary)] m-0 leading-snug">
+          <h3 className="text-xs font-mono uppercase tracking-[0.08em] font-semibold text-[var(--text-primary)] m-0 leading-snug">
             {title}
           </h3>
         )}
         {description && (
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5 mb-0">
+          <p className="text-xs text-[var(--text-secondary)] mt-1 mb-0">
             {description}
           </p>
         )}

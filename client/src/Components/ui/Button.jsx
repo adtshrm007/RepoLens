@@ -2,7 +2,7 @@ import { forwardRef } from "react";
 
 const VARIANT_CLASSES = {
   primary:
-    "bg-[var(--accent)] text-[var(--accent-fg)] border border-transparent hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] shadow-[var(--shadow-xs)]",
+    "bg-[var(--cta-bg)] text-[var(--cta-fg)] border border-transparent hover:bg-[var(--cta-hover)] active:bg-[var(--cta-active)] font-bold shadow-[var(--shadow-xs)]",
   secondary:
     "bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-default)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-muted)]",
   outline:
@@ -14,9 +14,9 @@ const VARIANT_CLASSES = {
 };
 
 const SIZE_CLASSES = {
-  sm: "h-7 px-2.5 text-xs gap-1.5 rounded-[var(--radius-sm)]",
-  md: "h-9 px-3.5 text-[13px] gap-2 rounded-[var(--radius-sm)]",
-  lg: "h-10 px-4 text-sm gap-2 rounded-[var(--radius-md)]",
+  sm: "h-7 px-2.5 text-[10px] tracking-[0.12em] uppercase gap-1.5 rounded-[var(--radius-sm)]",
+  md: "h-9 px-3.5 text-[11px] tracking-[0.12em] uppercase gap-2 rounded-[var(--radius-sm)]",
+  lg: "h-10 px-5 text-xs tracking-[0.14em] uppercase gap-2 rounded-[var(--radius-md)]",
 };
 
 export const Button = forwardRef(function Button(
@@ -41,7 +41,7 @@ export const Button = forwardRef(function Button(
       ref={ref}
       type={type}
       disabled={isDisabled}
-      className={`inline-flex items-center justify-center font-medium whitespace-nowrap select-none cursor-pointer transition-all duration-[var(--transition-fast)] focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none ${
+      className={`inline-flex items-center justify-center font-mono font-semibold whitespace-nowrap select-none cursor-pointer transition-all duration-[var(--transition-fast)] focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none ${
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.secondary
       } ${SIZE_CLASSES[size] || SIZE_CLASSES.md} ${className}`}
       {...props}

@@ -22,7 +22,7 @@ export function StatCard({
   return (
     <Card padding="md" className={`flex flex-col justify-between gap-2 ${className}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
+        <span className="text-[11px] font-mono uppercase tracking-[0.08em] font-medium text-[var(--text-secondary)] truncate">
           {label}
         </span>
         {icon && (
@@ -60,7 +60,7 @@ export function StatCard({
       )}
 
       {sublabel && !loading && (
-        <span className="text-[11px] text-[var(--text-tertiary)] truncate">
+        <span className="text-[11px] font-mono text-[var(--text-tertiary)] truncate">
           {sublabel}
         </span>
       )}

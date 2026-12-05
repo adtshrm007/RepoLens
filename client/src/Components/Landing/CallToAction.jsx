@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom';
 
 export default function CallToAction() {
   return (
-    <section className="w-full px-6 py-24 relative z-10 border-t border-white/10">
-      <div className="max-w-4xl mx-auto py-16 flex flex-col items-center text-center">
-        <h2 className="text-4xl md:text-5xl lg:text-6xl font-mono font-bold tracking-tight text-white mb-8 leading-tight">
+    <section className="w-full px-4 sm:px-6 py-16 sm:py-24 relative z-10 border-t border-white/10">
+      <div className="max-w-4xl mx-auto py-8 sm:py-16 flex flex-col items-center text-center">
+        <h2 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-mono font-bold tracking-tight text-white mb-6 sm:mb-8 leading-tight">
           STOP GUESSING.<br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-white/40">UNDERSTAND YOUR REPOSITORY.</span>
         </h2>

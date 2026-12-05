@@ -167,6 +167,7 @@ export default function CodeExplorer() {
   const [tokenExpired, setTokenExpired] = useState(false);
   const [result, setResult] = useState(null);
   const [resultTab, setResultTab] = useState(hasDeepLink ? "security" : "overview");
+  const [mobilePane, setMobilePane] = useState(hasDeepLink ? "code" : "explorer"); // "explorer" | "code" | "insights"
 
   const lineRefs = useRef({});
 
@@ -327,6 +328,7 @@ export default function CodeExplorer() {
         });
         setResult(data.explanation);
         setViewerContent(data.content || "");
+        setMobilePane("insights");
       } else {
         setViewerContent(manualContent);
         const { data } = await api.post("/analysis/explore", {
@@ -334,6 +336,7 @@ export default function CodeExplorer() {
           content: manualContent,
         });
         setResult(data.explanation);
+        setMobilePane("insights");
       }
     } catch (err) {
       if (err?.response?.data?.code === "GITHUB_TOKEN_EXPIRED") {
@@ -352,10 +355,13 @@ export default function CodeExplorer() {
     const num = Number(lineNumber);
     if (Number.isNaN(num)) return;
     setActiveLine(num);
-    const el = lineRefs.current[num];
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    setMobilePane("code");
+    setTimeout(() => {
+      const el = lineRefs.current[num];
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 50);
   }, []);
 
   const filteredRepos = useMemo(() => {
@@ -415,7 +421,7 @@ export default function CodeExplorer() {
           title="File & Security Inspector"
           description="Browse a repository file or paste source code for line-by-line AI explanations and vulnerability navigation."
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Tabs
                 variant="pills"
                 activeId={inputMode}
@@ -462,10 +468,24 @@ export default function CodeExplorer() {
           />
         )}
 
+        {/* Mobile Pane Switcher (< lg) */}
+        <div className="lg:hidden">
+          <Tabs
+            variant="pills"
+            activeId={mobilePane}
+            onChange={setMobilePane}
+            items={[
+              { id: "explorer", label: "Explorer" },
+              { id: "code", label: "Code", count: codeLines.length || undefined },
+              { id: "insights", label: "Findings", count: vulnCount || undefined },
+            ]}
+          />
+        </div>
+
         {/* 3-Pane IDE Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_360px] gap-3 min-h-[640px] lg:h-[calc(100vh-200px)]">
+        <div className="grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_360px] gap-3 min-h-[520px] lg:h-[calc(100vh-200px)]">
           {/* ── LEFT PANE: File Explorer / Input ── */}
-          <div className="flex flex-col border border-[var(--border-default)] rounded-[var(--radius-lg)] bg-[var(--surface-1)] overflow-hidden min-h-[280px]">
+          <div className={`${mobilePane === "explorer" ? "flex" : "hidden lg:flex"} flex-col border border-[var(--border-default)] rounded-[var(--radius-lg)] bg-[var(--surface-1)] overflow-hidden min-h-[420px] lg:min-h-[280px]`}>
             <div className="px-3 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface-2)] flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--text-primary)]">
                 {inputMode === "repo" ? "Explorer" : "Manual Source"}
@@ -605,7 +625,7 @@ export default function CodeExplorer() {
           </div>
 
           {/* ── CENTER PANE: Code Viewer ── */}
-          <div className="flex flex-col border border-[var(--border-default)] rounded-[var(--radius-lg)] bg-[var(--surface-1)] overflow-hidden min-h-[340px]">
+          <div className={`${mobilePane === "code" ? "flex" : "hidden lg:flex"} flex-col border border-[var(--border-default)] rounded-[var(--radius-lg)] bg-[var(--surface-1)] overflow-hidden min-h-[420px] lg:min-h-[340px]`}>
             <div className="px-3.5 py-2 border-b border-[var(--border-subtle)] bg-[var(--surface-2)] flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-mono text-xs font-medium text-[var(--text-primary)] truncate">
@@ -699,7 +719,7 @@ export default function CodeExplorer() {
           </div>
 
           {/* ── RIGHT PANE: Analysis & Security Findings ── */}
-          <div className="flex flex-col border border-[var(--border-default)] rounded-[var(--radius-lg)] bg-[var(--surface-1)] overflow-hidden min-h-[340px]">
+          <div className={`${mobilePane === "insights" ? "flex" : "hidden lg:flex"} flex-col border border-[var(--border-default)] rounded-[var(--radius-lg)] bg-[var(--surface-1)] overflow-hidden min-h-[420px] lg:min-h-[340px]`}>
             <div className="px-3.5 py-2 border-b border-[var(--border-subtle)] bg-[var(--surface-2)] flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[var(--text-primary)]">
                 Analysis &amp; Findings

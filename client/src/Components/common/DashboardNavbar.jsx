@@ -101,29 +101,31 @@ export default function DashboardNavbar({ toggleSidebar, onSearchOpen }) {
 
   return (
     <header
-      className="h-[var(--topbar-height)] shrink-0 bg-[var(--surface-1)] border-b border-[var(--border-default)] flex items-center px-4 sm:px-6"
+      className="h-[var(--topbar-height)] shrink-0 bg-[var(--surface-1)] border-b border-[var(--border-default)] flex items-center px-3 sm:px-6"
       style={{ zIndex: "var(--z-topbar)" }}
     >
-      <div className="w-full max-w-[1360px] mx-auto flex items-center justify-between gap-3">
+      <div className="w-full max-w-[1360px] mx-auto flex items-center justify-between gap-2 sm:gap-3 min-w-0">
         {/* Left: Mobile Menu + Breadcrumbs */}
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <IconButton
             size="sm"
             variant="outline"
             label="Toggle navigation menu"
             onClick={toggleSidebar}
-            className="md:hidden"
+            className="md:hidden shrink-0"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </IconButton>
 
-          <Breadcrumbs items={breadcrumbs} />
+          <div className="min-w-0 truncate">
+            <Breadcrumbs items={breadcrumbs} />
+          </div>
         </div>
 
         {/* Right: Global Search, Command Palette, Theme Switcher, Profile */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Global Search trigger */}
           <button
             type="button"

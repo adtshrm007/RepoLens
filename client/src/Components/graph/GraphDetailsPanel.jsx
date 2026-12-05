@@ -18,9 +18,9 @@ export default function GraphDetailsPanel({
   if (!isOpen) return null;
 
   return (
-    <aside className="w-full lg:w-[320px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border-default)] bg-[var(--surface-1)] flex flex-col overflow-hidden">
+    <aside className="w-full lg:w-[320px] max-h-[300px] lg:max-h-none shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border-default)] bg-[var(--surface-1)] flex flex-col overflow-hidden">
       <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface-2)] flex items-center justify-between">
-        <span className="text-xs font-semibold text-[var(--text-primary)]">
+        <span className="font-mono text-[11px] uppercase tracking-[0.08em] font-semibold text-[var(--text-primary)]">
           {selectedNode ? "Node Inspector" : "Graph Overview"}
         </span>
         <button

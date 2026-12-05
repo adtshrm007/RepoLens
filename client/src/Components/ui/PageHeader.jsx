@@ -12,19 +12,19 @@ export function PageHeader({
     >
       <div className="min-w-0">
         {eyebrow && (
-          <div className="text-[11px] font-mono font-medium uppercase tracking-wider text-[var(--text-tertiary)] mb-1">
+          <div className="text-[10px] font-mono font-medium uppercase tracking-[0.2em] text-[var(--text-tertiary)] mb-1">
             {eyebrow}
           </div>
         )}
-        <h1 className="text-lg font-semibold text-[var(--text-primary)] tracking-tight m-0 truncate">
+        <h1 className="text-base sm:text-lg font-mono font-bold uppercase tracking-tight text-[var(--text-primary)] m-0 break-words">
           {title}
         </h1>
         {description && (
-          <p className="text-[13px] text-[var(--text-secondary)] mt-0.5 mb-0">
+          <p className="text-xs font-mono text-[var(--text-secondary)] mt-1 mb-0 leading-relaxed">
             {description}
           </p>
         )}
-        {meta && <div className="mt-2 flex items-center gap-3 flex-wrap">{meta}</div>}
+        {meta && <div className="mt-2.5 flex items-center gap-2.5 flex-wrap">{meta}</div>}
       </div>
       {actions && (
         <div className="flex items-center gap-2 shrink-0 flex-wrap">{actions}</div>

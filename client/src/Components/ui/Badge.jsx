@@ -22,15 +22,14 @@ export function Badge({
   tone = "neutral",
   size = "md",
   dot = false,
-  mono = false,
   className = "",
   children,
 }) {
   return (
     <span
-      className={`inline-flex items-center font-medium border rounded-[var(--radius-full)] whitespace-nowrap leading-tight ${
-        mono ? "font-mono" : ""
-      } ${TONES[tone] || TONES.neutral} ${SIZES[size] || SIZES.md} ${className}`}
+      className={`inline-flex items-center font-mono font-semibold uppercase tracking-wider border rounded-[var(--radius-xs)] whitespace-nowrap leading-tight ${
+        TONES[tone] || TONES.neutral
+      } ${SIZES[size] || SIZES.md} ${className}`}
     >
       {dot && <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />}
       {children}

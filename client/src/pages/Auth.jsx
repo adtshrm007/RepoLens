@@ -109,7 +109,7 @@ export default function Auth() {
   return (
     <div
       ref={container}
-      className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden selection:bg-white/30"
+      className="min-h-screen flex flex-col sm:flex-row items-center justify-center p-4 sm:p-6 relative overflow-hidden selection:bg-white/30"
       style={{ background: "#050508" }}
     >
       {/* Background */}
@@ -128,7 +128,7 @@ export default function Auth() {
       {/* Back */}
       <Link
         to="/"
-        className="auth-element absolute top-8 left-8 text-white/50 hover:text-white transition-colors flex items-center gap-2 font-mono text-xs uppercase tracking-widest group z-10"
+        className="auth-element self-start sm:self-auto mb-4 sm:mb-0 sm:absolute sm:top-8 sm:left-8 text-white/50 hover:text-white transition-colors flex items-center gap-2 font-mono text-xs uppercase tracking-widest group z-10"
       >
         <span className="group-hover:-translate-x-1 transition-transform">←</span> Back
       </Link>
@@ -138,7 +138,7 @@ export default function Auth() {
         <div className="absolute inset-0 bg-gradient-to-r from-purple-500/10 via-blue-500/10 to-pink-500/10 blur-3xl -z-10 rounded-[3rem]" />
 
         <div
-          className="relative overflow-hidden p-8"
+          className="relative overflow-hidden p-5 sm:p-8"
           style={{ background: "rgba(10,10,14,0.90)", backdropFilter: "blur(24px)", border: "1px solid rgba(255,255,255,0.10)" }}
         >
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent" />

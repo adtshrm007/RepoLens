@@ -71,18 +71,18 @@ export function ThemeProvider({ children }) {
     const isDark = resolvedTheme === "dark";
     return {
       isDark,
-      bg: isDark ? "#101116" : "#F6F7F9",
-      surface: isDark ? "#181A22" : "#FFFFFF",
-      elevated: isDark ? "#20232D" : "#F0F1F5",
-      border: isDark ? "#2A2D38" : "#E3E5EB",
-      text: isDark ? "#F1F1F5" : "#191A22",
-      muted: isDark ? "#999BA9" : "#696B78",
+      bg: isDark ? "#050508" : "#F6F7F9",
+      surface: isDark ? "#0B0C12" : "#FFFFFF",
+      elevated: isDark ? "#151824" : "#F0F1F5",
+      border: isDark ? "rgba(255, 255, 255, 0.10)" : "#E3E5EB",
+      text: isDark ? "#F4F4F8" : "#111218",
+      muted: isDark ? "rgba(244, 244, 248, 0.56)" : "#5B5E6B",
       accent: isDark ? "#A78BFA" : "#7654D6",
       success: isDark ? "#22C55E" : "#16A34A",
       warning: isDark ? "#F59E0B" : "#D97706",
       danger: isDark ? "#EF4444" : "#DC2626",
       info: isDark ? "#60A5FA" : "#2563EB",
-      grid: isDark ? "rgba(241, 241, 245, 0.04)" : "rgba(25, 26, 34, 0.06)",
+      grid: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(17, 18, 24, 0.06)",
     };
   }, [resolvedTheme]);
 

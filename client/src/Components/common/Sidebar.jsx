@@ -116,18 +116,16 @@ export default function Sidebar({
             }}
             className="flex items-center gap-2.5 min-w-0 cursor-pointer bg-transparent border-none p-0 text-left"
           >
-            <div className="w-7 h-7 rounded-[var(--radius-sm)] bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-              </svg>
+            <div className="w-7 h-7 rounded-[var(--radius-xs)] bg-[var(--cta-bg)] text-[var(--cta-fg)] flex items-center justify-center font-mono font-bold text-xs shrink-0">
+              1
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <div className="text-[13px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight truncate">
-                  RepoLens
+                <div className="text-xs font-mono font-bold tracking-[0.16em] uppercase text-[var(--text-primary)] leading-tight truncate">
+                  REPOLENS
                 </div>
-                <div className="text-[10px] font-mono text-[var(--text-tertiary)] leading-tight">
-                  Code Intelligence
+                <div className="text-[9px] font-mono tracking-[0.18em] uppercase text-[var(--text-tertiary)] leading-tight">
+                  V2 · INTELLIGENCE
                 </div>
               </div>
             )}

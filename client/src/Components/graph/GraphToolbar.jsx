@@ -74,7 +74,7 @@ export default function GraphToolbar({
           />
           {searchDropdownOpen && searchQuery.trim().length > 0 && (
             <div
-              className="absolute left-0 top-[calc(100%+4px)] w-72 max-h-60 overflow-y-auto custom-scrollbar bg-[var(--surface-1)] border border-[var(--border-default)] rounded-[var(--radius-md)] py-1 z-[var(--z-dropdown)]"
+              className="absolute left-0 top-[calc(100%+4px)] w-full sm:w-72 max-w-[calc(100vw-2rem)] max-h-60 overflow-y-auto custom-scrollbar bg-[var(--surface-1)] border border-[var(--border-default)] rounded-[var(--radius-md)] py-1 z-[var(--z-dropdown)]"
               style={{ boxShadow: "var(--shadow-lg)" }}
             >
               {searchMatches.length === 0 ? (
@@ -121,6 +121,7 @@ export default function GraphToolbar({
         <Select
           size="sm"
           aria-label="Graph layout algorithm"
+          className="w-full sm:w-auto"
           value={layoutMode}
           onChange={(e) => onLayoutChange(e.target.value)}
           options={[
@@ -135,6 +136,7 @@ export default function GraphToolbar({
         <Select
           size="sm"
           aria-label="Filter by node role"
+          className="w-full sm:w-auto"
           value={roleFilter}
           onChange={(e) => onRoleFilterChange(e.target.value)}
           options={[
@@ -302,10 +304,10 @@ export default function GraphToolbar({
       {selectedNodeId && (
         <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--border-subtle)] text-xs">
           <span className="text-[var(--text-tertiary)]">Selection:</span>
-          <span className="font-mono font-medium text-[var(--text-primary)] truncate max-w-xs">
+          <span className="font-mono font-medium text-[var(--text-primary)] truncate max-w-full sm:max-w-xs">
             {selectedNodeId}
           </span>
-          <div className="flex items-center gap-1.5 ml-auto">
+          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
             <Button
               size="sm"
               variant={focusMode === "selected" ? "primary" : "outline"}

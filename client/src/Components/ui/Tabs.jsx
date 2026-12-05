@@ -21,7 +21,7 @@ export function Tabs({
               aria-selected={isActive}
               disabled={tab.disabled}
               onClick={() => onChange?.(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-[var(--radius-sm)] transition-all duration-[var(--transition-fast)] cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:pointer-events-none ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em] font-medium rounded-[var(--radius-sm)] transition-all duration-[var(--transition-fast)] cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:pointer-events-none ${
                 isActive
                   ? "bg-[var(--surface-1)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -30,7 +30,7 @@ export function Tabs({
               {tab.icon && <span className="inline-flex items-center">{tab.icon}</span>}
               <span>{tab.label}</span>
               {tab.count != null && (
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-[var(--bg-muted)] text-[var(--text-secondary)]">
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-[var(--radius-xs)] bg-[var(--bg-muted)] text-[var(--text-secondary)]">
                   {tab.count}
                 </span>
               )}
@@ -56,7 +56,7 @@ export function Tabs({
             aria-selected={isActive}
             disabled={tab.disabled}
             onClick={() => onChange?.(tab.id)}
-            className={`relative inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-[var(--transition-fast)] border-b-2 -mb-px disabled:opacity-45 disabled:pointer-events-none ${
+            className={`relative inline-flex items-center gap-1.5 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.08em] font-medium whitespace-nowrap cursor-pointer transition-colors duration-[var(--transition-fast)] border-b-2 -mb-px disabled:opacity-45 disabled:pointer-events-none ${
               isActive
                 ? "text-[var(--text-primary)] border-[var(--accent)]"
                 : "text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)]"
@@ -66,7 +66,7 @@ export function Tabs({
             <span>{tab.label}</span>
             {tab.count != null && (
               <span
-                className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                className={`text-[10px] font-mono px-1.5 py-0.2 rounded-[var(--radius-xs)] ${
                   isActive
                     ? "bg-[var(--accent-subtle)] text-[var(--accent)]"
                     : "bg-[var(--surface-elevated)] text-[var(--text-secondary)]"

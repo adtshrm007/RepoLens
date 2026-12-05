@@ -8,8 +8,8 @@ export default function Navbar() {
   const { user, logout } = useAuth();
 
   return (
-    <nav className="w-full border-b border-white/10 bg-dark-bg backdrop-blur-md sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+    <nav className="w-full border-b border-white/10 bg-[#050508]/90 backdrop-blur-md sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2 cursor-pointer z-50">
           <div className="w-6 h-6 bg-white text-black flex items-center justify-center font-bold text-xs">

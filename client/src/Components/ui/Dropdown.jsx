@@ -40,7 +40,7 @@ export function Dropdown({
       {open && (
         <div
           role="menu"
-          className={`absolute top-[calc(100%+6px)] ${alignClass} ${width} bg-[var(--surface-1)] border border-[var(--border-default)] rounded-[var(--radius-md)] py-1 modal-enter z-[var(--z-dropdown)]`}
+          className={`absolute top-[calc(100%+6px)] ${alignClass} ${width} max-w-[calc(100vw-1.5rem)] bg-[var(--surface-1)] border border-[var(--border-default)] rounded-[var(--radius-md)] py-1 modal-enter z-[var(--z-dropdown)]`}
           style={{ boxShadow: "var(--shadow-lg)" }}
         >
           {children
@@ -60,7 +60,7 @@ export function Dropdown({
                   return (
                     <div
                       key={`hdr-${idx}`}
-                      className="px-3 py-1.5 text-[11px] font-medium text-[var(--text-tertiary)] truncate"
+                      className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.1em] font-medium text-[var(--text-tertiary)] truncate"
                     >
                       {item.header}
                     </div>
