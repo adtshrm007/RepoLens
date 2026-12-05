@@ -1,7 +1,7 @@
 export function SeverityDonut({ data = {}, size = 80 }) {
   const COLORS = {
     CRITICAL: "var(--danger)",
-    HIGH: "#f97316",
+    HIGH: "var(--severity-high)",
     MEDIUM: "var(--warning)",
     LOW: "var(--success)",
   };
@@ -104,7 +104,7 @@ export function SeverityDonut({ data = {}, size = 80 }) {
 export function SeverityBars({ data = {} }) {
   const COLORS = {
     CRITICAL: "var(--danger)",
-    HIGH: "#f97316",
+    HIGH: "var(--severity-high)",
     MEDIUM: "var(--warning)",
     LOW: "var(--success)",
   };

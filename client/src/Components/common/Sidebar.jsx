@@ -1,4 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
+import logo from "../../assets/RepoLensLogo.svg";
 import Tooltip from "../ui/Tooltip.jsx";
 
 const NAV_ITEMS = [
@@ -116,9 +117,11 @@ export default function Sidebar({
             }}
             className="flex items-center gap-2.5 min-w-0 cursor-pointer bg-transparent border-none p-0 text-left"
           >
-            <div className="w-7 h-7 rounded-[var(--radius-xs)] bg-[var(--cta-bg)] text-[var(--cta-fg)] flex items-center justify-center font-mono font-bold text-xs shrink-0">
-              1
-            </div>
+            <img
+              src={logo}
+              alt="RepoLens"
+              className="w-7 h-7 rounded-[var(--radius-sm)] shrink-0"
+            />
             {!collapsed && (
               <div className="min-w-0">
                 <div className="text-xs font-mono font-bold tracking-[0.16em] uppercase text-[var(--text-primary)] leading-tight truncate">

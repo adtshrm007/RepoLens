@@ -281,7 +281,7 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-5 page-enter">
+      <div className="space-y-6 page-enter">
         <PageHeader
           eyebrow="Overview"
           title={`${firstName} Intelligence Dashboard`}
@@ -341,7 +341,7 @@ export default function Dashboard() {
         ) : (
           <>
             {/* Top KPI Summary Row */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard
                 label="Repositories"
                 value={stats?.totalRepositories ?? 0}
@@ -488,7 +488,7 @@ export default function Dashboard() {
                 {loading ? (
                   <SkeletonCard lines={3} />
                 ) : (
-                  <div className="flex items-center gap-5 py-2">
+                  <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4 py-1">
                     <SeverityDonut
                       data={
                         stats?.securityBySeverity || {
@@ -500,7 +500,7 @@ export default function Dashboard() {
                       }
                       size={88}
                     />
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 w-full min-w-0">
                       <SeverityBars
                         data={
                           stats?.securityBySeverity || {
@@ -522,7 +522,7 @@ export default function Dashboard() {
               {/* Recently Scanned Repositories */}
               <div className="lg:col-span-8 flex flex-col gap-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-[var(--text-primary)] m-0">
+                  <h2 className="text-xs font-mono uppercase tracking-[0.08em] font-semibold text-[var(--text-primary)] m-0">
                     Recently Scanned Repositories
                   </h2>
                   <Link

@@ -1,76 +1,63 @@
-import { useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useGSAP } from '@gsap/react';
-
-gsap.registerPlugin(ScrollTrigger);
-
 export default function Workflow() {
-  const container = useRef(null);
-
-  useGSAP(() => {
-    gsap.from('.workflow-step', {
-      scrollTrigger: {
-        trigger: container.current,
-        start: 'top 75%',
-      },
-      y: 40,
-      opacity: 0,
-      duration: 0.8,
-      stagger: 0.2,
-      ease: 'back.out(1.7)'
-    });
-  }, { scope: container });
-
   const steps = [
     {
       number: "01",
       title: "CONNECT",
-      description: "SIGN IN AND LINK YOUR GITHUB REPOSITORIES SECURELY."
+      description: "Link GitHub repositories securely or upload individual source files.",
     },
     {
       number: "02",
-      title: "SELECT",
-      description: "BROWSE YOUR FILE TREE AND PICK THE FILES TO ANALYZE."
+      title: "PARSE",
+      description: "Tree-sitter AST extraction maps modules, functions, imports, and complexity.",
     },
     {
       number: "03",
-      title: "SCAN",
-      description: "AI EXTRACTS BUGS, SECURITY RISKS, AND ARCHITECTURE."
+      title: "AUDIT",
+      description: "Detect static patterns, dependency vulnerabilities, and weighted health posture.",
     },
     {
       number: "04",
-      title: "REVIEW",
-      description: "GET DETAILED REPORTS AND AUTO-GENERATED DOCUMENTATION."
-    }
+      title: "EXPLORE",
+      description: "Navigate interactive dependency graphs, line-level findings, and AI insights.",
+    },
   ];
 
   return (
-    <section ref={container} className="w-full py-32 px-6 flex flex-col items-center">
-      <div className="text-center mb-20">
-        <h2 className="text-3xl md:text-4xl font-mono font-bold tracking-tight text-white mb-4 uppercase">
-          UNIFIED INTELLIGENCE WORKFLOW.
-        </h2>
-        <p className="text-xs font-mono text-white/50 tracking-widest uppercase">
-          FROM CONNECTION TO ACTIONABLE INSIGHTS IN UNDER 2 MINUTES.
+    <section id="workflow" className="w-full max-w-[1200px] mx-auto py-12 sm:py-16 px-4 sm:px-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 mb-8 border-b border-[var(--border-default)]">
+        <div>
+          <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[var(--accent)] mb-2">
+            Pipeline
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-mono font-bold tracking-tight text-[var(--text-primary)] uppercase m-0">
+            Unified Intelligence Workflow
+          </h2>
+        </div>
+        <p className="text-xs font-mono text-[var(--text-secondary)] max-w-md m-0 leading-relaxed">
+          From repository connection to actionable architecture and security insights in under two minutes.
         </p>
       </div>
 
-      <div className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-4 gap-8 md:gap-4 relative">
-        {/* Connecting Line - desktop only */}
-        <div className="hidden md:block absolute top-12 left-0 w-full h-[1px] bg-white/10 z-0"></div>
-
-        {steps.map((step, index) => (
-          <div key={index} className="workflow-step flex flex-col items-center text-center relative z-10 group">
-            <div className="w-24 h-24 mb-6 border border-white/20 bg-[#0a0a0c] flex items-center justify-center group-hover:border-white/50 transition-colors duration-300">
-              <span className="font-mono text-xl text-white">{step.number}</span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {steps.map((step) => (
+          <div
+            key={step.number}
+            className="p-5 border border-[var(--border-default)] rounded-[var(--radius-lg)] bg-[var(--surface-1)] hover:border-[var(--border-strong)] transition-colors flex flex-col justify-between gap-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="w-9 h-9 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-2)] flex items-center justify-center font-mono text-xs font-bold text-[var(--accent)]">
+                {step.number}
+              </span>
+              <span className="h-px flex-1 ml-3 bg-[var(--border-subtle)]" />
             </div>
-            <h3 className="font-mono text-sm font-bold text-white mb-3 tracking-widest uppercase">
-              {step.title}
-            </h3>
-            <p className="font-mono text-[10px] text-white/50 leading-relaxed tracking-wider max-w-[200px] uppercase">
-              {step.description}
-            </p>
+            <div>
+              <h3 className="font-mono text-xs font-bold text-[var(--text-primary)] mb-1.5 tracking-[0.12em] uppercase">
+                {step.title}
+              </h3>
+              <p className="font-mono text-xs text-[var(--text-secondary)] leading-relaxed m-0">
+                {step.description}
+              </p>
+            </div>
           </div>
         ))}
       </div>

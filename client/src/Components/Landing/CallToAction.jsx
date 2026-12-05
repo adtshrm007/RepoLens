@@ -2,25 +2,32 @@ import { Link } from 'react-router-dom';
 
 export default function CallToAction() {
   return (
-    <section className="w-full px-4 sm:px-6 py-16 sm:py-24 relative z-10 border-t border-white/10">
-      <div className="max-w-4xl mx-auto py-8 sm:py-16 flex flex-col items-center text-center">
-        <h2 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-mono font-bold tracking-tight text-white mb-6 sm:mb-8 leading-tight">
-          STOP GUESSING.<br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-white/40">UNDERSTAND YOUR REPOSITORY.</span>
-        </h2>
-        
-        <div className="mb-12 border-l-2 border-white/50 pl-4">
-          <p className="text-xs font-mono text-white/50 tracking-widest uppercase max-w-lg text-left leading-relaxed">
-            JOIN OVER 10,000 ENGINEERING TEAMS SHAPING THE FUTURE OF SOFTWARE.
-          </p>
+    <section className="w-full border-t border-[var(--border-default)] bg-[var(--surface-1)]">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-14 sm:py-16 flex flex-col items-center text-center">
+        <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[var(--accent)] mb-3">
+          Ready To Inspect
         </div>
-        
-        <div className="flex flex-col sm:flex-row items-center gap-4">
-          <Link to="/auth" className="w-full sm:w-auto bg-white text-black text-xs font-mono font-bold tracking-widest px-8 py-4 hover:bg-white/90 transition-colors text-center inline-block">
-            GET STARTED
+        <h2 className="text-2xl sm:text-4xl md:text-5xl font-mono font-bold tracking-tight text-[var(--text-primary)] mb-5 leading-tight uppercase max-w-3xl">
+          Stop Guessing.{' '}
+          <span className="text-[var(--text-secondary)]">Understand Your Repository.</span>
+        </h2>
+
+        <p className="text-xs sm:text-sm font-mono text-[var(--text-secondary)] max-w-lg mb-8 leading-relaxed">
+          Connect GitHub or analyze files directly to inspect health trends, security findings, and dependency architecture.
+        </p>
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto max-w-xs sm:max-w-none">
+          <Link
+            to="/auth"
+            className="bg-[var(--cta-bg)] text-[var(--cta-fg)] hover:bg-[var(--cta-hover)] rounded-[var(--radius-sm)] text-[11px] font-mono font-bold tracking-[0.16em] px-7 py-3 transition-colors text-center uppercase"
+          >
+            Get Started →
           </Link>
-          <Link to="/explorer" className="w-full sm:w-auto bg-transparent border border-white/20 text-white text-xs font-mono font-bold tracking-widest px-8 py-4 hover:bg-white/5 transition-colors text-center inline-block">
-            TRY EXPLORER
+          <Link
+            to="/explorer"
+            className="bg-[var(--surface-2)] border border-[var(--border-default)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] rounded-[var(--radius-sm)] text-[11px] font-mono font-semibold tracking-[0.16em] px-7 py-3 transition-colors text-center uppercase"
+          >
+            Try Code Explorer
           </Link>
         </div>
       </div>

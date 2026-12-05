@@ -101,7 +101,7 @@ export default function DashboardNavbar({ toggleSidebar, onSearchOpen }) {
 
   return (
     <header
-      className="h-[var(--topbar-height)] shrink-0 bg-[var(--surface-1)] border-b border-[var(--border-default)] flex items-center px-3 sm:px-6"
+      className="h-[var(--topbar-height)] shrink-0 bg-[var(--surface-1)] border-b border-[var(--border-default)] flex items-center px-3 sm:px-5 md:px-6"
       style={{ zIndex: "var(--z-topbar)" }}
     >
       <div className="w-full max-w-[1360px] mx-auto flex items-center justify-between gap-2 sm:gap-3 min-w-0">

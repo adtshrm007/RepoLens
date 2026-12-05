@@ -29,7 +29,7 @@ export const Select = forwardRef(function Select(
       {label && (
         <label
           htmlFor={selectId}
-          className="text-xs font-medium text-[var(--text-secondary)] select-none"
+          className="text-[11px] font-mono uppercase tracking-[0.08em] font-medium text-[var(--text-secondary)] select-none"
         >
           {label}
         </label>

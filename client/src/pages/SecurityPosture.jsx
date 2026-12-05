@@ -369,9 +369,9 @@ export default function SecurityPosture() {
                 {loading ? (
                   <SkeletonCard lines={2} />
                 ) : (
-                  <div className="flex items-center gap-5">
+                  <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4">
                     <SeverityDonut data={counts} size={84} />
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 w-full min-w-0">
                       <SeverityBars data={counts} />
                     </div>
                   </div>
