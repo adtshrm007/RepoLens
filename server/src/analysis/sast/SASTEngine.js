@@ -11,7 +11,7 @@ import { PrototypePollutionRule } from './rules/PrototypePollutionRule.js';
 import { InsecureRandomRule } from './rules/InsecureRandomRule.js';
 
 export class SASTEngine {
-  constructor() {
+  constructor() { 
     this.rules = [
       new EvalRule(),
       new CommandInjectionRule(),

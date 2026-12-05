@@ -1,96 +1,156 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import DashboardLayout from '../Components/common/DashboardLayout.jsx';
-import api from '../services/api.js';
-import { ReactFlow, MiniMap, Controls, Background, useNodesState, useEdgesState } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
-import ReactMarkdown from 'react-markdown';
-import HealthScoreBreakdown from '../Components/ui/HealthScoreBreakdown.jsx';
-import ExportModal from '../Components/ui/ExportModal.jsx';
-import { SeverityBars, SeverityDonut } from '../Components/ui/SeverityChart.jsx';
-import { SkeletonCard, SkeletonTable } from '../Components/ui/Skeleton.jsx';
-import { toPng, toSvg } from 'html-to-image';
+import { useEffect, useState, useRef, useMemo } from "react";
+import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
+import DashboardLayout from "../Components/common/DashboardLayout.jsx";
+import api from "../services/api.js";
+import ReactMarkdown from "react-markdown";
+import HealthScoreBreakdown from "../Components/ui/HealthScoreBreakdown.jsx";
+import ExportModal from "../Components/ui/ExportModal.jsx";
+import { SeverityBars, SeverityDonut } from "../Components/ui/SeverityChart.jsx";
+import DependencyGraphWorkspace from "../Components/graph/DependencyGraphWorkspace.jsx";
+import {
+  PageHeader,
+  Tabs,
+  Card,
+  CardHeader,
+  StatCard,
+  DataTable,
+  Badge,
+  Button,
+  SearchInput,
+  EmptyState,
+  ErrorState,
+  SkeletonCard,
+} from "../Components/ui/index.js";
 
-// ── Small Helpers ─────────────────────────────────────────────────────────
+const SCAN_MESSAGES = [
+  "Scanning repository tree...",
+  "Parsing AST and complexity metrics...",
+  "Mapping module dependencies...",
+  "Running SAST and dependency checks...",
+  "Generating architectural insights...",
+];
 
-function MetricCard({ title, value, subtitle, accent }) {
-  return (
-    <div style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
-      <div style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.18em', marginBottom: '8px' }}>{title}</div>
-      <div style={{ fontFamily: 'monospace', fontSize: '22px', fontWeight: '800', color: accent || '#fff', lineHeight: 1, marginBottom: '4px' }}>{value}</div>
-      {subtitle && <div style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{subtitle}</div>}
-    </div>
-  );
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "health", label: "Health" },
+  { id: "architecture", label: "Architecture" },
+  { id: "files", label: "Files" },
+  { id: "security", label: "Security" },
+  { id: "dependencies", label: "Dependencies" },
+  { id: "documentation", label: "Documentation" },
+  { id: "ai", label: "AI Assistant" },
+];
+
+function scoreTone(score) {
+  if (score == null) return "neutral";
+  if (score >= 80) return "success";
+  if (score >= 60) return "warning";
+  return "danger";
 }
 
-function SectionLabel({ color = '#8b5cf6', label }) {
-  return (
-    <h3 style={{ margin: '0 0 14px', fontFamily: 'monospace', fontSize: '9px', letterSpacing: '0.2em', textTransform: 'uppercase', color, display: 'flex', alignItems: 'center', gap: '8px' }}>
-      <span style={{ display: 'inline-block', width: '20px', height: '1px', background: color }} />
-      {label}
-    </h3>
-  );
+function scoreColor(score) {
+  if (score == null) return "var(--text-tertiary)";
+  if (score >= 80) return "var(--success)";
+  if (score >= 60) return "var(--warning)";
+  return "var(--danger)";
 }
 
-function ScoreRing({ value, label, color, size = 80 }) {
-  const r = (size / 2) - 7;
+function ScoreRing({ value, label, color, size = 84 }) {
+  const r = size / 2 - 7;
   const circ = 2 * Math.PI * r;
   const fill = ((value || 0) / 100) * circ;
-  const cx = size / 2, cy = size / 2;
+  const cx = size / 2;
+  const cy = size / 2;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+    <div className="flex flex-col items-center gap-1.5">
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="5" />
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth="5"
-          strokeDasharray={`${fill} ${circ - fill}`} strokeLinecap="round"
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--border-default)" strokeWidth="5" />
+        <circle
+          cx={cx}
+          cy={cy}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="5"
+          strokeDasharray={`${fill} ${circ - fill}`}
+          strokeLinecap="round"
           transform={`rotate(-90 ${cx} ${cy})`}
-          style={{ transition: 'stroke-dasharray 1s cubic-bezier(0.34,1.12,0.64,1)' }} />
-        <text x={cx} y={cy + 5} textAnchor="middle" fill="#fff" fontSize={size > 70 ? 14 : 11} fontFamily="monospace" fontWeight="700">{value || 0}</text>
+          style={{ transition: "stroke-dasharray 0.6s cubic-bezier(0.2, 0, 0, 1)" }}
+        />
+        <text
+          x={cx}
+          y={cy + 5}
+          textAnchor="middle"
+          fill="var(--text-primary)"
+          fontSize={size > 80 ? 16 : 13}
+          fontFamily="var(--font-mono)"
+          fontWeight="700"
+        >
+          {value ?? 0}
+        </text>
       </svg>
-      <span style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>{label}</span>
+      <span className="text-[11px] font-medium text-[var(--text-secondary)]">{label}</span>
     </div>
   );
 }
 
-// ── Progress Screen ──────────────────────────────────────────────────────
-
 function ScanProgress({ data }) {
-  const pct = data.totalFiles > 0 ? Math.min(100, Math.round((data.analyzedFiles / data.totalFiles) * 100)) : 5;
-  const msgs = ['SCANNING REPOSITORY TREE...', 'MAPPING DEPENDENCIES...', 'ANALYZING ARCHITECTURE...', 'RUNNING SECURITY SCAN...', 'GENERATING AI INSIGHTS...'];
+  const pct =
+    data.totalFiles > 0
+      ? Math.min(100, Math.round((data.analyzedFiles / data.totalFiles) * 100))
+      : 5;
   const [msgIdx, setMsgIdx] = useState(0);
 
   useEffect(() => {
-    const id = setInterval(() => setMsgIdx(i => (i + 1) % msgs.length), 2200);
+    const id = setInterval(() => setMsgIdx((i) => (i + 1) % SCAN_MESSAGES.length), 2200);
     return () => clearInterval(id);
   }, []);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: '24px' }}>
-      {/* Animated ring */}
-      <div style={{ position: 'relative', width: '120px', height: '120px' }}>
-        <svg width="120" height="120" viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(139,92,246,0.1)" strokeWidth="4" />
-          <circle cx="60" cy="60" r="50" fill="none" stroke="#8b5cf6" strokeWidth="4"
-            strokeDasharray={`${pct * 3.14} 314`} strokeLinecap="round" transform="rotate(-90 60 60)"
-            style={{ transition: 'stroke-dasharray 0.6s ease' }} />
-          <text x="60" y="66" textAnchor="middle" fill="#fff" fontSize="20" fontFamily="monospace" fontWeight="800">{pct}%</text>
+    <Card padding="lg" className="flex flex-col items-center justify-center min-h-[55vh] gap-5 text-center">
+      <div className="relative w-28 h-28">
+        <svg width="112" height="112" viewBox="0 0 112 112">
+          <circle cx="56" cy="56" r="46" fill="none" stroke="var(--border-default)" strokeWidth="5" />
+          <circle
+            cx="56"
+            cy="56"
+            r="46"
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="5"
+            strokeDasharray={`${(pct / 100) * 289} 289`}
+            strokeLinecap="round"
+            transform="rotate(-90 56 56)"
+            style={{ transition: "stroke-dasharray 0.5s ease" }}
+          />
+          <text
+            x="56"
+            y="62"
+            textAnchor="middle"
+            fill="var(--text-primary)"
+            fontSize="18"
+            fontFamily="var(--font-mono)"
+            fontWeight="700"
+          >
+            {pct}%
+          </text>
         </svg>
       </div>
-      <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#8b5cf6', letterSpacing: '0.2em', animation: 'pulse 1.5s infinite' }}>{msgs[msgIdx]}</div>
-      <div style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.4)' }}>
-        {data.analyzedFiles} / {data.totalFiles > 0 ? data.totalFiles : '?'} files
+      <div className="space-y-1">
+        <div className="text-sm font-medium text-[var(--accent)]">{SCAN_MESSAGES[msgIdx]}</div>
+        <div className="font-mono text-xs text-[var(--text-tertiary)]">
+          {data.analyzedFiles} / {data.totalFiles > 0 ? data.totalFiles : "?"} files processed
+        </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
-// ── Folder Tree ──────────────────────────────────────────────────────────
-
 function buildFolderTree(files) {
   const tree = {};
-  files.forEach(f => {
-    const parts = f.path.split('/');
-    const folder = parts.length > 1 ? parts.slice(0, -1).join('/') : '(root)';
+  files.forEach((f) => {
+    const parts = f.path.split("/");
+    const folder = parts.length > 1 ? parts.slice(0, -1).join("/") : "(root)";
     if (!tree[folder]) tree[folder] = { files: 0, loc: 0, functions: 0, size: 0 };
     tree[folder].files++;
     tree[folder].loc += f.metrics?.linesOfCode || 0;
@@ -100,172 +160,366 @@ function buildFolderTree(files) {
   return Object.entries(tree).sort((a, b) => b[1].loc - a[1].loc);
 }
 
-function FolderTree({ files }) {
-  const [expanded, setExpanded] = useState({});
-  if (!files || files.length === 0) return (
-    <div style={{ textAlign: 'center', padding: '40px', fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.25)', letterSpacing: '0.15em' }}>
-      NO FILE DATA AVAILABLE
-    </div>
-  );
-
-  const folders = buildFolderTree(files);
-  const maxLOC = Math.max(...folders.map(([, d]) => d.loc), 1);
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-      {/* Header */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 60px 70px 70px', gap: '8px', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-        {['Folder', 'Files', 'LOC', 'Fns'].map(h => (
-          <span key={h} style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.15em', textAlign: h !== 'Folder' ? 'right' : 'left' }}>{h}</span>
-        ))}
-      </div>
-      {folders.map(([folder, data]) => (
-        <div key={folder} style={{ padding: '8px 10px', background: 'rgba(255,255,255,0.01)', borderBottom: '1px solid rgba(255,255,255,0.03)', transition: 'background 0.12s' }}
-          onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
-          onMouseLeave={e => e.currentTarget.style.background = 'rgba(255,255,255,0.01)'}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 60px 70px 70px', gap: '8px', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                <span style={{ color: '#8b5cf6', marginRight: '6px' }}>📁</span>{folder}
-              </div>
-              {/* LOC bar */}
-              <div style={{ marginTop: '4px', height: '2px', background: 'rgba(255,255,255,0.05)', borderRadius: '1px' }}>
-                <div style={{ width: `${(data.loc / maxLOC) * 100}%`, height: '100%', background: 'rgba(139,92,246,0.5)', borderRadius: '1px' }} />
-              </div>
-            </div>
-            <span style={{ fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.5)', textAlign: 'right' }}>{data.files}</span>
-            <span style={{ fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.5)', textAlign: 'right' }}>{data.loc.toLocaleString()}</span>
-            <span style={{ fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.5)', textAlign: 'right' }}>{data.functions}</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ── Repository Insights ──────────────────────────────────────────────────
-
-function InsightCard({ label, value, sub, color = 'rgba(255,255,255,0.7)' }) {
-  return (
-    <div style={{ padding: '12px 14px', border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.01)' }}>
-      <div style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '6px' }}>{label}</div>
-      <div style={{ fontFamily: 'monospace', fontSize: '13px', fontWeight: 'bold', color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: '2px' }}>{value || '—'}</div>
-      {sub && <div style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.25)' }}>{sub}</div>}
-    </div>
-  );
-}
-
 function computeInsights(files, graph) {
   if (!files || files.length === 0) return {};
-  const sorted = [...files].filter(f => f.metrics);
+  const withMetrics = files.filter((f) => f.metrics);
+  const largestFile = [...withMetrics].sort(
+    (a, b) => (b.metrics?.linesOfCode || 0) - (a.metrics?.linesOfCode || 0)
+  )[0];
+  const largestFn = [...withMetrics].sort(
+    (a, b) => (b.metrics?.largestFunction || 0) - (a.metrics?.largestFunction || 0)
+  )[0];
 
-  const largestFile = sorted.sort((a, b) => (b.metrics?.linesOfCode || 0) - (a.metrics?.linesOfCode || 0))[0];
-  const largestFn = sorted.sort((a, b) => (b.metrics?.largestFunction || 0) - (a.metrics?.largestFunction || 0))[0];
-
-  // Most connected = most times appears as edge target in dep graph
   const edgeTargets = {};
-  (graph?.edges || []).forEach(e => {
+  (graph?.edges || []).forEach((e) => {
     edgeTargets[e.target] = (edgeTargets[e.target] || 0) + 1;
   });
   const mostConnectedId = Object.entries(edgeTargets).sort((a, b) => b[1] - a[1])[0]?.[0];
-  const mostConnectedNode = (graph?.nodes || []).find(n => n.id === mostConnectedId);
+  const mostConnectedNode = (graph?.nodes || []).find((n) => n.id === mostConnectedId);
 
   const totalComponents = files.reduce((s, f) => s + (f.metrics?.componentCount || 0), 0);
   const totalHooks = files.reduce((s, f) => s + (f.metrics?.hookUsage || 0), 0);
-  const avgSize = files.length ? Math.round(files.reduce((s, f) => s + (f.size || 0), 0) / files.length) : 0;
-
+  const avgSize = files.length
+    ? Math.round(files.reduce((s, f) => s + (f.size || 0), 0) / files.length)
+    : 0;
   const folders = buildFolderTree(files);
   const largestFolder = folders[0];
 
-  return { largestFile, largestFn, mostConnectedNode, totalComponents, totalHooks, avgSize, largestFolder };
+  return {
+    largestFile,
+    largestFn,
+    mostConnectedNode,
+    totalComponents,
+    totalHooks,
+    avgSize,
+    largestFolder,
+  };
 }
 
-// ── AI Assistant ─────────────────────────────────────────────────────────
+function SecurityPanel({ findings = [], repoFullName, onInspectFile }) {
+  const [severityFilter, setSeverityFilter] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
+
+  const SEVS = ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"];
+  const SEV_COLORS = {
+    CRITICAL: "var(--danger)",
+    HIGH: "#f97316",
+    MEDIUM: "var(--warning)",
+    LOW: "var(--success)",
+  };
+
+  const counts = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+  findings.forEach((f) => {
+    const s = f.severity?.toUpperCase();
+    if (counts[s] !== undefined) counts[s]++;
+  });
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return findings.filter((f) => {
+      if (severityFilter !== "ALL" && f.severity?.toUpperCase() !== severityFilter) return false;
+      if (categoryFilter === "DEPENDENCY" && f.category !== "DEPENDENCY") return false;
+      if (categoryFilter === "SOURCE" && f.category === "DEPENDENCY") return false;
+      if (q) {
+        const hay = `${f.type || ""} ${f.file || ""} ${f.description || ""} ${f.explanation || ""} ${f.symbol || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [findings, severityFilter, categoryFilter, search]);
+
+  const canInspect = (f) =>
+    Boolean(
+      onInspectFile &&
+        repoFullName &&
+        repoFullName.includes("/") &&
+        !repoFullName.startsWith("local/") &&
+        f.file &&
+        f.category !== "DEPENDENCY"
+    );
+
+  return (
+    <div className="space-y-4">
+      <div className="px-4 py-2.5 rounded-[var(--radius-md)] border border-[var(--info-border)] bg-[var(--info-bg)] text-xs text-[var(--text-secondary)]">
+        <strong className="text-[var(--text-primary)]">Static &amp; Pattern Detection:</strong>{" "}
+        Findings are generated by deterministic AST/regex/OSV rules (or AI analysis on manual uploads) and require review in runtime context.
+      </div>
+
+      <Card padding="md">
+        <div className="flex flex-col sm:flex-row items-center gap-6">
+          <SeverityDonut data={counts} size={96} />
+          <div className="flex-1 w-full">
+            <SeverityBars data={counts} />
+          </div>
+        </div>
+      </Card>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1 flex-wrap">
+          {SEVS.map((s) => (
+            <Button
+              key={s}
+              size="sm"
+              variant={severityFilter === s ? "primary" : "outline"}
+              onClick={() => setSeverityFilter(s)}
+            >
+              {s} ({s === "ALL" ? findings.length : counts[s]})
+            </Button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            size="sm"
+            variant={categoryFilter === "ALL" ? "secondary" : "ghost"}
+            onClick={() => setCategoryFilter("ALL")}
+          >
+            All Sources
+          </Button>
+          <Button
+            size="sm"
+            variant={categoryFilter === "SOURCE" ? "secondary" : "ghost"}
+            onClick={() => setCategoryFilter("SOURCE")}
+          >
+            Code / SAST
+          </Button>
+          <Button
+            size="sm"
+            variant={categoryFilter === "DEPENDENCY" ? "secondary" : "ghost"}
+            onClick={() => setCategoryFilter("DEPENDENCY")}
+          >
+            Dependencies
+          </Button>
+          <SearchInput
+            size="sm"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch("")}
+            placeholder="Filter findings..."
+            className="w-48"
+          />
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          title={`No ${severityFilter === "ALL" ? "" : severityFilter.toLowerCase() + " "}security findings`}
+          description="No matching vulnerabilities or exposed secrets were detected."
+        />
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((f, i) => {
+            const sev = f.severity?.toUpperCase() || "LOW";
+            const col = SEV_COLORS[sev] || "var(--text-primary)";
+            const title = f.type || f.symbol || "Finding";
+            const desc = f.description || f.explanation;
+            const snippet = f.snippet || f.evidence;
+            const line = f.lineNumber ?? f.startLine;
+            const inspectable = canInspect(f);
+
+            return (
+              <Card
+                key={f.id || i}
+                padding="md"
+                interactive={inspectable}
+                onClick={inspectable ? () => onInspectFile(f.file, line) : undefined}
+                className="space-y-2.5"
+                style={{ borderLeft: `3px solid ${col}` }}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge
+                      tone={
+                        sev === "CRITICAL"
+                          ? "danger"
+                          : sev === "HIGH" || sev === "MEDIUM"
+                          ? "warning"
+                          : "success"
+                      }
+                      mono
+                      size="sm"
+                    >
+                      {sev}
+                    </Badge>
+                    <span className="font-mono text-[13px] font-semibold text-[var(--text-primary)]">
+                      {title}
+                    </span>
+                    <Badge
+                      tone={repoFullName === "local/Local Uploads" ? "accent" : "info"}
+                      size="sm"
+                    >
+                      {repoFullName === "local/Local Uploads"
+                        ? "AI Pattern"
+                        : f.category === "DEPENDENCY"
+                        ? "Deterministic · OSV"
+                        : "Deterministic · SAST"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs font-mono text-[var(--text-tertiary)] flex-wrap">
+                    {f.cve && <Badge tone="danger" mono size="sm">{f.cve}</Badge>}
+                    {f.cwe && <Badge tone="info" mono size="sm">{f.cwe}</Badge>}
+                    {f.file && (
+                      <span>
+                        {f.file}
+                        {line ? `:${line}` : ""}
+                      </span>
+                    )}
+                    {inspectable && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInspectFile(f.file, line);
+                        }}
+                      >
+                        Inspect Line →
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {desc && (
+                  <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed m-0">
+                    {desc}
+                  </p>
+                )}
+
+                {snippet && (
+                  <pre className="m-0 p-3 rounded-[var(--radius-sm)] bg-[var(--surface-2)] border border-[var(--border-subtle)] font-mono text-xs text-[var(--danger)] overflow-x-auto">
+                    {snippet}
+                  </pre>
+                )}
+
+                {f.recommendation && (
+                  <div className="px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--success-bg)] border border-[var(--success-border)] text-xs text-[var(--text-primary)]">
+                    <span className="font-semibold text-[var(--success)] mr-1.5">Fix:</span>
+                    <span className="inline">
+                      <ReactMarkdown>{f.recommendation}</ReactMarkdown>
+                    </span>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function AIAssistant({ scanId }) {
   const [messages, setMessages] = useState([
-    { role: 'assistant', content: 'Ask me anything about this repository — architecture, security, refactoring suggestions, or how specific parts work.' }
+    {
+      role: "assistant",
+      content:
+        "Ask anything about this scan — architecture, security findings, refactoring priorities, or module interactions.",
+    },
   ]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef(null);
 
-  const SUGGESTED = ['What does this repository do?', 'What are the main security risks?', 'How is the architecture structured?', 'What should I refactor first?'];
+  const SUGGESTED = [
+    "What does this repository do?",
+    "What are the main security risks?",
+    "How is the architecture structured?",
+    "What should I refactor first?",
+  ];
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const send = async (q = input.trim()) => {
     if (!q || loading) return;
-    setInput('');
-    const newMessages = [...messages, { role: 'user', content: q }];
+    setInput("");
+    const newMessages = [...messages, { role: "user", content: q }];
     setMessages(newMessages);
     setLoading(true);
     try {
-      // Send the entire conversation history, excluding the initial system/assistant intro if it's not structured
-      const apiMessages = newMessages.filter(m => m.role === 'user' || (m.role === 'assistant' && m.data));
-      const { data } = await api.post('/analysis/ask', { scanId, messages: apiMessages });
-      
-      setMessages(prev => [...prev, { role: 'assistant', data }]);
+      const apiMessages = newMessages.filter(
+        (m) => m.role === "user" || (m.role === "assistant" && m.data)
+      );
+      const { data } = await api.post("/analysis/ask", { scanId, messages: apiMessages });
+      setMessages((prev) => [...prev, { role: "assistant", data }]);
     } catch {
-      setMessages(prev => [...prev, { role: 'assistant', data: { answer: '⚠ Failed to get a response. Please check your API key or network connection.' } }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          data: { answer: "Failed to get a response. Please check your connection or API key." },
+        },
+      ]);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '640px', border: '1px solid rgba(139,92,246,0.2)', background: 'rgba(139,92,246,0.03)' }}>
-      {/* Header */}
-      <div style={{ padding: '12px 16px', borderBottom: '1px solid rgba(139,92,246,0.15)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <span style={{ color: '#8b5cf6', fontSize: '14px' }}>◆</span>
-        <span style={{ fontFamily: 'monospace', fontSize: '10px', color: '#a78bfa', letterSpacing: '0.15em', textTransform: 'uppercase', fontWeight: 'bold' }}>AI Repository Assistant</span>
-        <span style={{ fontFamily: 'monospace', fontSize: '8px', color: 'rgba(255,255,255,0.25)', marginLeft: 'auto' }}>Powered by RepoLens Grounded Context</span>
+    <Card padding="none" className="flex flex-col h-[620px] overflow-hidden">
+      <div className="px-4 py-3 border-b border-[var(--border-default)] bg-[var(--surface-2)] flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
+          <span className="text-xs font-semibold text-[var(--text-primary)]">
+            AI Repository Assistant
+          </span>
+        </div>
+        <span className="text-[11px] font-mono text-[var(--text-tertiary)]">
+          Grounded on scan context
+        </span>
       </div>
 
-      {/* Messages */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }} className="custom-scrollbar">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
         {messages.map((m, i) => (
-          <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
-            <span style={{ fontFamily: 'monospace', fontSize: '8px', color: 'rgba(255,255,255,0.25)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-              {m.role === 'user' ? 'YOU' : '◆ ASSISTANT'}
+          <div
+            key={i}
+            className={`flex flex-col gap-1 ${m.role === "user" ? "items-end" : "items-start"}`}
+          >
+            <span className="text-[10px] font-mono uppercase text-[var(--text-tertiary)]">
+              {m.role === "user" ? "You" : "Assistant"}
             </span>
-            <div style={{
-              maxWidth: '85%',
-              padding: '12px 16px',
-              background: m.role === 'user' ? 'rgba(139,92,246,0.12)' : 'rgba(255,255,255,0.02)',
-              border: `1px solid ${m.role === 'user' ? 'rgba(139,92,246,0.25)' : 'rgba(255,255,255,0.05)'}`,
-              fontFamily: 'sans-serif',
-              fontSize: '13px',
-              color: 'rgba(255,255,255,0.85)',
-              lineHeight: '1.65',
-              whiteSpace: 'pre-wrap'
-            }}>
+            <div
+              className={`max-w-[85%] px-3.5 py-2.5 rounded-[var(--radius-lg)] text-[13px] leading-relaxed border ${
+                m.role === "user"
+                  ? "bg-[var(--accent-subtle)] border-[var(--accent-muted)] text-[var(--text-primary)]"
+                  : "bg-[var(--surface-2)] border-[var(--border-default)] text-[var(--text-primary)]"
+              }`}
+            >
               {m.content && <ReactMarkdown>{m.content}</ReactMarkdown>}
               {m.data && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div className="space-y-3">
                   <ReactMarkdown>{m.data.answer}</ReactMarkdown>
-                  
                   {m.data.limitations && (
-                    <div style={{ padding: '8px 12px', background: 'rgba(234,179,8,0.1)', borderLeft: '3px solid #eab308', fontSize: '11px', color: 'rgba(255,255,255,0.7)' }}>
-                      <strong style={{ color: '#eab308' }}>Limitations:</strong> {m.data.limitations}
+                    <div className="px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--warning-bg)] border border-[var(--warning-border)] text-xs">
+                      <strong className="text-[var(--warning)]">Limitations: </strong>
+                      {m.data.limitations}
                     </div>
                   )}
-
-                  {m.data.evidence && m.data.evidence.length > 0 && (
-                    <div style={{ padding: '10px 12px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.05)' }}>
-                      <div style={{ fontFamily: 'monospace', fontSize: '9px', color: '#8b5cf6', textTransform: 'uppercase', marginBottom: '6px' }}>Evidence Sources</div>
-                      <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>
+                  {m.data.evidence?.length > 0 && (
+                    <div className="px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface-1)] border border-[var(--border-subtle)] text-xs">
+                      <div className="font-mono text-[10px] uppercase text-[var(--accent)] mb-1">
+                        Evidence
+                      </div>
+                      <ul className="m-0 pl-4 space-y-0.5 text-[var(--text-secondary)]">
                         {m.data.evidence.map((ev, ei) => (
-                          <li key={ei}><code style={{ color: '#a78bfa' }}>{ev.file}:{ev.startLine}</code> {ev.findingId && `(${ev.findingId})`}</li>
+                          <li key={ei}>
+                            <code className="text-[var(--accent)]">
+                              {ev.file}:{ev.startLine}
+                            </code>{" "}
+                            {ev.findingId && `(${ev.findingId})`}
+                          </li>
                         ))}
                       </ul>
                     </div>
                   )}
-
-                  {m.data.recommendations && m.data.recommendations.length > 0 && (
-                    <div style={{ padding: '10px 12px', background: 'rgba(34,197,94,0.05)', borderLeft: '3px solid #22c55e' }}>
-                      <div style={{ fontFamily: 'monospace', fontSize: '9px', color: '#22c55e', textTransform: 'uppercase', marginBottom: '6px' }}>Recommendations</div>
-                      <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: 'rgba(255,255,255,0.8)' }}>
+                  {m.data.recommendations?.length > 0 && (
+                    <div className="px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--success-bg)] border border-[var(--success-border)] text-xs">
+                      <div className="font-mono text-[10px] uppercase text-[var(--success)] mb-1">
+                        Recommendations
+                      </div>
+                      <ul className="m-0 pl-4 space-y-0.5">
                         {m.data.recommendations.map((rec, ri) => (
                           <li key={ri}>{rec}</li>
                         ))}
@@ -278,8 +532,8 @@ function AIAssistant({ scanId }) {
           </div>
         ))}
         {loading && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 0' }}>
-            <span style={{ fontFamily: 'monospace', fontSize: '8px', color: '#8b5cf6', letterSpacing: '0.1em' }}>◆ THINKING</span>
+          <div className="flex items-center gap-1.5 text-xs font-mono text-[var(--accent)]">
+            <span>Thinking</span>
             <span className="typing-dot" />
             <span className="typing-dot" />
             <span className="typing-dot" />
@@ -288,646 +542,756 @@ function AIAssistant({ scanId }) {
         <div ref={bottomRef} />
       </div>
 
-      {/* Suggestions */}
       {messages.length < 3 && (
-        <div style={{ padding: '8px 16px', display: 'flex', gap: '6px', flexWrap: 'wrap', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-          {SUGGESTED.map(s => (
-            <button key={s} onClick={() => send(s)}
-              style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(139,92,246,0.8)', background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.2)', padding: '4px 10px', cursor: 'pointer', letterSpacing: '0.06em', transition: 'all 0.15s' }}
-              onMouseEnter={e => e.currentTarget.style.background = 'rgba(139,92,246,0.14)'}
-              onMouseLeave={e => e.currentTarget.style.background = 'rgba(139,92,246,0.06)'}>
+        <div className="px-4 py-2 border-t border-[var(--border-subtle)] flex flex-wrap gap-1.5 bg-[var(--surface-2)]">
+          {SUGGESTED.map((s) => (
+            <Button key={s} size="sm" variant="outline" onClick={() => send(s)}>
               {s}
-            </button>
+            </Button>
           ))}
         </div>
       )}
 
-      {/* Input */}
-      <div style={{ padding: '12px 16px', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: '8px' }}>
+      <div className="p-3 border-t border-[var(--border-default)] flex items-center gap-2">
         <input
           value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), send())}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())}
           placeholder="Ask about this repository..."
-          style={{ flex: 1, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', fontFamily: 'monospace', fontSize: '11px', padding: '9px 12px', outline: 'none' }}
           disabled={loading}
+          className="flex-1 h-9 px-3 rounded-[var(--radius-sm)] bg-[var(--surface-2)] border border-[var(--border-default)] focus:border-[var(--border-focus)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] outline-none"
         />
-        <button onClick={() => send()} disabled={loading || !input.trim()}
-          style={{ padding: '9px 16px', background: input.trim() ? 'rgba(139,92,246,0.2)' : 'rgba(255,255,255,0.03)', border: `1px solid ${input.trim() ? 'rgba(139,92,246,0.4)' : 'rgba(255,255,255,0.08)'}`, color: input.trim() ? '#a78bfa' : 'rgba(255,255,255,0.3)', fontFamily: 'monospace', fontSize: '10px', cursor: input.trim() ? 'pointer' : 'default', letterSpacing: '0.1em', transition: 'all 0.15s' }}>
-          SEND
-        </button>
+        <Button variant="primary" size="md" disabled={loading || !input.trim()} onClick={() => send()}>
+          Send
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 }
-
-// ── Enhanced Graph ───────────────────────────────────────────────────────
-
-function EnhancedDependencyGraph({ graph }) {
-  const [searchQ, setSearchQ] = useState('');
-  const [hideExternal, setHideExternal] = useState(false);
-  const [focusId, setFocusId] = useState(null);
-
-  const rawNodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
-  const rawEdges = Array.isArray(graph?.edges) ? graph.edges : [];
-
-  const isExternal = (label) => !label?.startsWith('./') && !label?.startsWith('../') && !label?.startsWith('src') && !label?.startsWith('app') && !label?.startsWith('pages') && !label?.startsWith('components');
-
-  const filteredRaw = rawNodes.filter(n => {
-    if (hideExternal && isExternal(n.label)) return false;
-    if (searchQ && !n.label?.toLowerCase().includes(searchQ.toLowerCase())) return false;
-    return true;
-  });
-  const filteredIds = new Set(filteredRaw.map(n => n.id));
-
-  // Focus mode: highlight connected edges
-  const focusedEdgeIds = focusId
-    ? new Set(rawEdges.filter(e => e.source === focusId || e.target === focusId).map(e => e.id))
-    : null;
-  const connectedIds = focusId
-    ? new Set([focusId, ...rawEdges.filter(e => e.source === focusId || e.target === focusId).flatMap(e => [e.source, e.target])])
-    : null;
-
-  const columns = Math.max(1, Math.ceil(Math.sqrt(filteredRaw.length)));
-  const initialNodes = filteredRaw.map((n, index) => {
-    const col = index % columns;
-    const row = Math.floor(index / columns);
-    const isFocused = n.id === focusId;
-    const isConnected = connectedIds?.has(n.id);
-    const dimmed = focusId && !isConnected;
-
-    return {
-      id: n.id,
-      data: { label: n.label?.split('/').pop() || n.label },
-      position: { x: col * 220, y: row * 100 },
-      style: {
-        background: isFocused ? 'rgba(139,92,246,0.2)' : 'rgba(255,255,255,0.03)',
-        color: dimmed ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.85)',
-        border: `1px solid ${isFocused ? 'rgba(139,92,246,0.6)' : isConnected ? 'rgba(139,92,246,0.3)' : 'rgba(255,255,255,0.08)'}`,
-        fontFamily: 'monospace', fontSize: '10px', padding: '8px 12px',
-        borderRadius: '2px', cursor: 'pointer',
-        opacity: dimmed ? 0.3 : 1,
-        transition: 'all 0.2s'
-      }
-    };
-  });
-
-  const initialEdges = rawEdges
-    .filter(e => filteredIds.has(e.source) && filteredIds.has(e.target))
-    .map(e => {
-      const active = focusedEdgeIds?.has(e.id);
-      const dimmed = focusId && !active;
-      return {
-        id: e.id, source: e.source, target: e.target,
-        animated: active,
-        style: { stroke: active ? '#8b5cf6' : 'rgba(139,92,246,0.25)', strokeWidth: active ? 2 : 1, opacity: dimmed ? 0.15 : 1 }
-      };
-    });
-
-  const exportSVG = () => {
-    const el = document.querySelector('.react-flow');
-    if (!el) { alert('Graph not available for export'); return; }
-    toSvg(el, { 
-      filter: (node) => !(node?.classList?.contains('react-flow__minimap') || node?.classList?.contains('react-flow__controls'))
-    })
-      .then((dataUrl) => {
-        const a = document.createElement('a'); 
-        a.href = dataUrl; 
-        a.download = 'dependency-graph.svg'; 
-        a.click(); 
-      })
-      .catch((err) => console.error('SVG export failed', err));
-  };
-
-  const exportPNG = () => {
-    const el = document.querySelector('.react-flow');
-    if (!el) { alert('Graph not renderable'); return; }
-    toPng(el, { 
-      backgroundColor: '#050508', 
-      filter: (node) => !(node?.classList?.contains('react-flow__minimap') || node?.classList?.contains('react-flow__controls'))
-    })
-      .then((dataUrl) => {
-        const a = document.createElement('a');
-        a.href = dataUrl;
-        a.download = 'dependency-graph.png';
-        a.click();
-      })
-      .catch((err) => console.error('PNG export failed', err));
-  };
-
-  if (rawNodes.length === 0) return (
-    <div style={{ height: '500px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.01)' }}>
-      <div style={{ fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.25)', letterSpacing: '0.2em' }}>NO DEPENDENCY GRAPH AVAILABLE</div>
-    </div>
-  );
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      {/* Controls Bar */}
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-        <input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="Search nodes..."
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', fontFamily: 'monospace', fontSize: '10px', padding: '6px 10px', outline: 'none', flex: '1 1 180px', minWidth: '120px' }} />
-        <button className={`graph-control-btn ${hideExternal ? 'active' : ''}`} onClick={() => setHideExternal(v => !v)}>
-          {hideExternal ? '✓ ' : ''}Hide External
-        </button>
-        <button className={`graph-control-btn ${focusId ? 'active' : ''}`} onClick={() => setFocusId(null)} disabled={!focusId}>
-          {focusId ? 'Clear Focus' : 'Click Node to Focus'}
-        </button>
-        <button className="graph-control-btn" onClick={exportSVG}>Export SVG</button>
-        <button className="graph-control-btn" onClick={exportPNG}>Export PNG</button>
-        <span style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.25)', marginLeft: 'auto' }}>
-          {filteredRaw.length} nodes · {initialEdges.length} edges
-        </span>
-      </div>
-
-      {/* Graph */}
-      <div style={{ height: '520px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(5,5,8,1)', overflow: 'hidden' }}>
-        <ReactFlow
-          nodes={initialNodes}
-          edges={initialEdges}
-          fitView
-          onNodeClick={(_, node) => setFocusId(prev => prev === node.id ? null : node.id)}
-        >
-          <Background color="rgba(255,255,255,0.03)" gap={20} size={1} />
-          <Controls style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.1)' }} />
-          <MiniMap
-            nodeStrokeColor="rgba(139,92,246,0.5)"
-            nodeColor={n => n.id === focusId ? '#8b5cf6' : 'rgba(255,255,255,0.08)'}
-            maskColor="rgba(0,0,0,0.3)"
-            style={{ background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.08)' }}
-          />
-        </ReactFlow>
-      </div>
-      {focusId && (
-        <div style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(139,92,246,0.7)', letterSpacing: '0.1em' }}>
-          ◆ Focus: <span style={{ color: '#a78bfa' }}>{rawNodes.find(n => n.id === focusId)?.label || focusId}</span> · Click the node again or "Clear Focus" to reset
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Security Panel ───────────────────────────────────────────────────────
-
-function SecurityPanel({ findings }) {
-  const [filter, setFilter] = useState('ALL');
-  const SEVS = ['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
-  const COLORS = { CRITICAL: '#ff4d4f', HIGH: '#f97316', MEDIUM: '#eab308', LOW: '#22c55e' };
-
-  const counts = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
-  findings.forEach(f => { const s = f.severity?.toUpperCase(); if (counts[s] !== undefined) counts[s]++; });
-
-  const filtered = filter === 'ALL' ? findings : findings.filter(f => f.severity?.toUpperCase() === filter);
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      {/* Summary */}
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <div style={{ flex: '0 0 auto' }}>
-          <SeverityDonut data={counts} size={100} />
-        </div>
-        <div style={{ flex: 1, minWidth: '200px' }}>
-          <SeverityBars data={counts} />
-        </div>
-      </div>
-
-      {/* Filter tabs */}
-      <div style={{ display: 'flex', gap: '4px', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '8px' }}>
-        {SEVS.map(s => (
-          <button key={s} onClick={() => setFilter(s)}
-            style={{
-              fontFamily: 'monospace', fontSize: '9px', padding: '5px 10px', cursor: 'pointer', letterSpacing: '0.1em',
-              border: '1px solid transparent', transition: 'all 0.15s',
-              background: filter === s ? (COLORS[s] ? `${COLORS[s]}15` : 'rgba(255,255,255,0.07)') : 'transparent',
-              color: filter === s ? (COLORS[s] || '#fff') : 'rgba(255,255,255,0.4)',
-              borderColor: filter === s ? (COLORS[s] ? `${COLORS[s]}40` : 'rgba(255,255,255,0.2)') : 'transparent'
-            }}>
-            {s} {s !== 'ALL' ? `(${counts[s]})` : `(${findings.length})`}
-          </button>
-        ))}
-      </div>
-
-      {/* Findings List */}
-      {filtered.length === 0 ? (
-        <div style={{ padding: '32px', textAlign: 'center', border: '1px solid rgba(34,197,94,0.15)', background: 'rgba(34,197,94,0.04)', fontFamily: 'monospace', fontSize: '11px', color: '#22c55e', letterSpacing: '0.12em' }}>
-          ✓ NO {filter === 'ALL' ? '' : filter} SECURITY FINDINGS
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {filtered.map((f, i) => {
-            const sev = f.severity?.toUpperCase();
-            const col = COLORS[sev] || '#fff';
-            return (
-              <div key={i} style={{ padding: '14px 16px', border: `1px solid ${col}25`, background: `${col}05`, borderLeft: `3px solid ${col}` }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span className={`severity-${sev?.toLowerCase()}`} style={{ fontFamily: 'monospace', fontSize: '8px', padding: '2px 7px', border: '1px solid', textTransform: 'uppercase', letterSpacing: '0.12em', flexShrink: 0 }}>{sev}</span>
-                    <strong style={{ fontFamily: 'monospace', fontSize: '12px', color: col }}>{f.type}</strong>
-                  </div>
-                  <span style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.35)', flexShrink: 0, textAlign: 'right' }}>
-                    {f.file?.split('/').pop()}:{f.lineNumber}
-                  </span>
-                </div>
-                <p style={{ margin: '0 0 10px', fontFamily: 'sans-serif', fontSize: '13px', color: 'rgba(255,255,255,0.7)', lineHeight: '1.6' }}>{f.description}</p>
-                {f.snippet && (
-                  <pre style={{ margin: '0 0 10px', padding: '10px', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.05)', fontSize: '11px', color: '#fca5a5', overflowX: 'auto', fontFamily: 'monospace' }}>
-                    {f.snippet}
-                  </pre>
-                )}
-                {f.recommendation && (
-                  <div style={{ padding: '10px 12px', border: '1px solid rgba(34,197,94,0.2)', background: 'rgba(34,197,94,0.05)', borderLeft: '2px solid #22c55e' }}>
-                    <div style={{ fontFamily: 'monospace', fontSize: '9px', color: '#22c55e', letterSpacing: '0.1em', marginBottom: '4px', textTransform: 'uppercase' }}>Recommendation</div>
-                    <div style={{ fontFamily: 'sans-serif', fontSize: '12px', color: 'rgba(255,255,255,0.75)', lineHeight: '1.5' }}>
-                      <ReactMarkdown>{f.recommendation}</ReactMarkdown>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Main V15Dashboard ─────────────────────────────────────────────────────
-
-const TABS = [
-  { id: 'overview',     label: 'Overview & Health' },
-  { id: 'complexity',   label: 'Complexity' },
-  { id: 'structure',    label: 'Repo Structure' },
-  { id: 'insights',     label: 'Insights' },
-  { id: 'findings',     label: 'Findings' },
-  { id: 'security',     label: 'Security' },
-  { id: 'architecture', label: 'Dep Graph' },
-  { id: 'onboarding',  label: 'Onboarding' },
-  { id: 'ai',          label: '◆ AI Assistant' },
-];
 
 export default function V15Dashboard() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const requestedTabRaw = searchParams.get("tab");
+  const normalizedTab =
+    requestedTabRaw === "structure"
+      ? "files"
+      : requestedTabRaw === "insights"
+      ? "overview"
+      : requestedTabRaw;
+  const validRequestedTab = TABS.some((t) => t.id === normalizedTab) ? normalizedTab : null;
+
   const [data, setData] = useState(null);
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [filesLoading, setFilesLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [localTab, setLocalTab] = useState(validRequestedTab || "overview");
   const [exportOpen, setExportOpen] = useState(false);
+  const [fileSearch, setFileSearch] = useState("");
+
+  // Optional live repo docs in Documentation tab
+  const [generatedDocs, setGeneratedDocs] = useState(null);
+  const [docsLoading, setDocsLoading] = useState(false);
+  const [docsError, setDocsError] = useState("");
+
+  const activeTab = validRequestedTab || localTab;
+  const setActiveTab = (tabId) => {
+    setLocalTab(tabId);
+    if (requestedTabRaw) {
+      setSearchParams({ tab: tabId }, { replace: true });
+    }
+  };
 
   useEffect(() => {
     let intervalId;
+    let cancelled = false;
+
     const fetchData = async () => {
       try {
         const res = await api.get(`/scan/${id}`);
+        if (cancelled) return;
         setData(res.data);
         setLoading(false);
-        if (res.data.status === 'SCANNING' || res.data.status === 'ANALYZING') {
+        if (res.data.status === "SCANNING" || res.data.status === "ANALYZING") {
           intervalId = setTimeout(fetchData, 3000);
         }
       } catch (err) {
-        console.error(err);
-        setLoading(false);
+        if (!cancelled) {
+          setError(err?.response?.data?.message || "Failed to load scan details.");
+          setLoading(false);
+        }
       }
     };
+
     fetchData();
-    return () => clearTimeout(intervalId);
+    return () => {
+      cancelled = true;
+      clearTimeout(intervalId);
+    };
   }, [id]);
 
-  // Fetch files when needed
+  // Lazy-fetch files when user visits Files or Overview (for insights) on a COMPLETED scan
+  const filesLoadedRef = useRef(false);
   useEffect(() => {
-    if ((activeTab === 'structure' || activeTab === 'insights') && files.length === 0 && data?.status === 'COMPLETED') {
-      setFilesLoading(true);
-      api.get(`/scan/${id}/files`).then(r => setFiles(r.data || [])).catch(() => {}).finally(() => setFilesLoading(false));
+    if (
+      (activeTab === "files" || activeTab === "overview") &&
+      !filesLoadedRef.current &&
+      data?.status === "COMPLETED"
+    ) {
+      filesLoadedRef.current = true;
+      let active = true;
+      Promise.resolve()
+        .then(() => {
+          if (active) setFilesLoading(true);
+          return api.get(`/scan/${id}/files`);
+        })
+        .then((r) => {
+          if (active) setFiles(Array.isArray(r.data) ? r.data : []);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setFilesLoading(false);
+        });
+      return () => {
+        active = false;
+      };
     }
-  }, [activeTab, id, data]);
+  }, [activeTab, id, data?.status]);
 
-  if (loading) return (
-    <DashboardLayout>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '8px', animation: 'fadeUp 0.3s' }}>
-        <SkeletonCard lines={2} />
-        <div className="grid grid-cols-2 md:grid-cols-4" style={{ gap: '8px' }}>
-          {[1,2,3,4].map(i => <SkeletonCard key={i} lines={2} />)}
+  const handleGenerateRepoDocs = async () => {
+    const fullName = data?.repository?.fullName;
+    if (!fullName || !fullName.includes("/")) return;
+    const [owner, repoName] = fullName.split("/");
+    setDocsLoading(true);
+    setDocsError("");
+    try {
+      const res = await api.post("/analysis/generate-docs", { owner, repoName });
+      setGeneratedDocs(res.data.markdown);
+    } catch (err) {
+      setDocsError(err?.response?.data?.message || "No Explorer documentation available for this repo yet.");
+    } finally {
+      setDocsLoading(false);
+    }
+  };
+
+  const metrics = data?.metrics || {};
+  const health = data?.healthScore || {};
+  const security = useMemo(() => data?.securityFindings || [], [data]);
+  const findings = useMemo(() => data?.findings || [], [data]);
+  const graph = useMemo(() => data?.dependencyGraph || { nodes: [], edges: [] }, [data]);
+  const onboarding = data?.onboardingGuide || {};
+  const architecture = data?.architecture || {};
+  const insights = useMemo(() => computeInsights(files, graph), [files, graph]);
+
+  const allSecurityItems = useMemo(() => {
+    const ruleSec = findings.filter(
+      (f) => f.category === "SECURITY" || f.category === "DEPENDENCY"
+    );
+    return [...security, ...ruleSec];
+  }, [security, findings]);
+
+  const complexityFindings = useMemo(
+    () => findings.filter((f) => f.category === "COMPLEXITY"),
+    [findings]
+  );
+
+  const folders = useMemo(() => buildFolderTree(files), [files]);
+  const maxFolderLOC = useMemo(
+    () => Math.max(...folders.map(([, d]) => d.loc), 1),
+    [folders]
+  );
+
+  const filteredFiles = useMemo(() => {
+    const q = fileSearch.trim().toLowerCase();
+    const list = q ? files.filter((f) => f.path?.toLowerCase().includes(q)) : files;
+    return [...list].sort(
+      (a, b) => (b.metrics?.linesOfCode || 0) - (a.metrics?.linesOfCode || 0)
+    );
+  }, [files, fileSearch]);
+
+  const fileColumns = [
+    {
+      key: "path",
+      header: "File Path",
+      render: (f) => (
+        <span className="font-mono text-xs text-[var(--text-primary)] break-all">{f.path}</span>
+      ),
+    },
+    {
+      key: "loc",
+      header: "LOC",
+      align: "right",
+      render: (f) => (
+        <span
+          className="font-mono text-xs font-medium"
+          style={{
+            color: (f.metrics?.linesOfCode || 0) > 300 ? "var(--danger)" : "var(--text-secondary)",
+          }}
+        >
+          {f.metrics?.linesOfCode ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: "functions",
+      header: "Functions",
+      align: "right",
+      render: (f) => (
+        <span className="font-mono text-xs text-[var(--text-secondary)]">
+          {f.metrics?.functionCount ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: "complexity",
+      header: "Cyclomatic",
+      align: "right",
+      render: (f) => (
+        <span className="font-mono text-xs text-[var(--text-secondary)]">
+          {f.metrics?.cyclomaticComplexity ?? "—"}
+        </span>
+      ),
+    },
+    {
+      key: "type",
+      header: "Type",
+      align: "right",
+      render: (f) => (
+        <Badge tone="neutral" mono size="sm">
+          {f.classification?.type || f.extension || "file"}
+        </Badge>
+      ),
+    },
+  ];
+
+  const tabItems = useMemo(
+    () =>
+      TABS.map((t) => ({
+        ...t,
+        count:
+          t.id === "security" && allSecurityItems.length > 0
+            ? allSecurityItems.length
+            : t.id === "files" && files.length > 0
+            ? files.length
+            : undefined,
+      })),
+    [allSecurityItems.length, files.length]
+  );
+
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="space-y-4">
+          <SkeletonCard lines={2} />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[1, 2, 3, 4].map((i) => (
+              <SkeletonCard key={i} lines={2} />
+            ))}
+          </div>
         </div>
-      </div>
-    </DashboardLayout>
-  );
+      </DashboardLayout>
+    );
+  }
 
-  if (!data) return (
-    <DashboardLayout>
-      <div style={{ textAlign: 'center', marginTop: '80px', fontFamily: 'monospace', fontSize: '11px', color: '#ef4444', letterSpacing: '0.2em' }}>SCAN NOT FOUND.</div>
-    </DashboardLayout>
-  );
+  if (error || !data) {
+    return (
+      <DashboardLayout>
+        <ErrorState
+          title="Scan not found"
+          message={error || "We could not find this scan or you do not have access."}
+          action={
+            <Button variant="primary" size="sm" onClick={() => navigate("/analysis")}>
+              Back to Scans History
+            </Button>
+          }
+        />
+      </DashboardLayout>
+    );
+  }
 
-  if (data.status === 'SCANNING' || data.status === 'ANALYZING') return (
-    <DashboardLayout><ScanProgress data={data} /></DashboardLayout>
-  );
-
-  const metrics = data.metrics || {};
-  const health = data.healthScore || {};
-  const security = data.securityFindings || [];
-  const findings = data.findings || [];
-  const graph = data.dependencyGraph || { nodes: [], edges: [] };
-  const onboarding = data.onboardingGuide || {};
-  const architecture = data.architecture || {};
-  const insights = computeInsights(files, graph);
-
-  const secCounts = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
-  security.forEach(f => { const s = f.severity?.toUpperCase(); if (secCounts[s] !== undefined) secCounts[s]++; });
-
-  const findCounts = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
-  findings.forEach(f => { const s = f.severity?.toUpperCase(); if (findCounts[s] !== undefined) findCounts[s]++; });
+  if (data.status === "SCANNING" || data.status === "ANALYZING") {
+    return (
+      <DashboardLayout>
+        <div className="space-y-4 page-enter">
+          <PageHeader
+            eyebrow={
+              <Link
+                to="/analysis"
+                className="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                style={{ textDecoration: "none" }}
+              >
+                ← Scans History
+              </Link>
+            }
+            title={data.repository?.fullName || "Repository Scan"}
+            description="Scan in progress — automatically refreshing every 3 seconds."
+          />
+          <ScanProgress data={data} />
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} className="page-enter">
-
-        {/* ── Header ── */}
-        <div style={{ padding: '12px 16px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-              <button onClick={() => navigate('/analysis')}
-                style={{ background: 'none', border: 'none', fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-                ← HISTORY
-              </button>
-              <span style={{ color: 'rgba(255,255,255,0.15)' }}>/</span>
-              <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: '800', fontSize: '13px', color: '#fff', letterSpacing: '0.04em' }}>
-                {data.repository?.fullName || 'Unknown Repo'}
-              </h1>
-            </div>
-            <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-              <span style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.3)' }}>
-                Job: <span style={{ color: 'rgba(255,255,255,0.55)' }}>{data.id?.substring(0, 8)}</span>
+      <div className="space-y-4 page-enter">
+        <PageHeader
+          eyebrow={
+            <Link
+              to="/analysis"
+              className="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+              style={{ textDecoration: "none" }}
+            >
+              ← Scans History
+            </Link>
+          }
+          title={data.repository?.fullName || "Scan Report"}
+          meta={
+            <>
+              <Badge tone={data.status === "COMPLETED" ? "success" : "warning"} dot size="sm">
+                {data.status}
+              </Badge>
+              <span className="font-mono text-xs text-[var(--text-tertiary)]">
+                ID: {data.id?.substring(0, 8)}
               </span>
-              <span style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.3)' }}>
-                Files: <span style={{ color: 'rgba(255,255,255,0.55)' }}>{data.analyzedFiles} / {data.totalFiles}</span>
+              <span className="font-mono text-xs text-[var(--text-tertiary)]">
+                Files: {data.analyzedFiles} / {data.totalFiles}
               </span>
-              <span style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.3)' }}>
-                Scanned: <span style={{ color: 'rgba(255,255,255,0.55)' }}>
-                  {data.createdAt ? new Date(data.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
-                </span>
+              <span className="font-mono text-xs text-[var(--text-tertiary)]">
+                {data.createdAt
+                  ? new Date(data.createdAt).toLocaleDateString("en-GB", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "—"}
               </span>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button onClick={() => setExportOpen(true)}
-              style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', padding: '7px 12px', cursor: 'pointer', letterSpacing: '0.1em', textTransform: 'uppercase' }}
-              onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'}
-              onMouseLeave={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}>
-              ↓ Export
-            </button>
-            <span style={{ fontFamily: 'monospace', fontSize: '9px', letterSpacing: '0.2em', padding: '3px 8px', border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.03)', color: 'rgba(255,255,255,0.6)' }}>
-              {data.status}
-            </span>
-          </div>
-        </div>
+            </>
+          }
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/compare?a=${data.id}`)}
+              >
+                Compare
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setExportOpen(true)}>
+                Export
+              </Button>
+            </>
+          }
+        />
 
-        {/* ── Tabs ── */}
-        <div style={{ display: 'flex', gap: '2px', overflowX: 'auto', paddingBottom: '2px' }} className="custom-scrollbar">
-          {TABS.map(tab => (
-            <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-              style={{
-                padding: '8px 14px', cursor: 'pointer', fontFamily: 'monospace', fontSize: '10px',
-                letterSpacing: '0.08em', whiteSpace: 'nowrap', transition: 'all 0.15s', border: '1px solid',
-                background: activeTab === tab.id ? 'rgba(255,255,255,0.06)' : 'transparent',
-                color: activeTab === tab.id ? '#fff' : 'rgba(255,255,255,0.4)',
-                borderColor: activeTab === tab.id ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.05)',
-              }}>
-              {tab.label}
-              {tab.id === 'security' && security.length > 0 && (
-                <span style={{ marginLeft: '6px', fontFamily: 'monospace', fontSize: '8px', background: secCounts.CRITICAL > 0 ? '#ef444420' : '#eab30820', color: secCounts.CRITICAL > 0 ? '#ef4444' : '#eab308', padding: '1px 5px', borderRadius: '2px' }}>
-                  {security.length}
-                </span>
-              )}
-              {tab.id === 'findings' && findings.length > 0 && (
-                <span style={{ marginLeft: '6px', fontFamily: 'monospace', fontSize: '8px', background: findCounts.CRITICAL > 0 ? '#ef444420' : '#eab30820', color: findCounts.CRITICAL > 0 ? '#ef4444' : '#eab308', padding: '1px 5px', borderRadius: '2px' }}>
-                  {findings.length}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        <Tabs items={tabItems} activeId={activeTab} onChange={setActiveTab} />
 
-        {/* ── Tab Content ── */}
-        <div style={{ animation: 'fadeUp 0.25s ease' }} key={activeTab}>
-
-          {/* ── OVERVIEW ── */}
-          {activeTab === 'overview' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {/* AI Summary */}
-              <div style={{ padding: '20px', border: '1px solid rgba(139,92,246,0.35)', background: 'rgba(139,92,246,0.04)', borderLeft: '4px solid #8b5cf6' }}>
-                <div style={{ fontFamily: 'monospace', fontSize: '10px', color: '#8b5cf6', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>◆</span> Repository Intelligence Summary
-                </div>
-                <div style={{ fontFamily: 'sans-serif', fontSize: '14px', color: 'rgba(255,255,255,0.85)', lineHeight: '1.75' }}>
-                  <ReactMarkdown>{data.summary || 'No summary available. Run a full scan to generate AI insights.'}</ReactMarkdown>
-                </div>
+        {/* ── 1. OVERVIEW ── */}
+        {activeTab === "overview" && (
+          <div className="space-y-4">
+            <Card padding="md" style={{ borderLeft: "3px solid var(--accent)" }}>
+              <CardHeader title="Repository Intelligence Summary" />
+              <div className="text-[13px] text-[var(--text-primary)] leading-relaxed">
+                <ReactMarkdown>
+                  {data.summary || "No summary available. Run a full scan to generate AI insights."}
+                </ReactMarkdown>
               </div>
+            </Card>
 
-              {/* Score Rings */}
-              <div style={{ padding: '20px 24px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)', display: 'flex', alignItems: 'center', gap: '32px', flexWrap: 'wrap' }}>
-                <ScoreRing value={health.overall || 0} label="Overall" color={health.overall >= 80 ? '#22c55e' : health.overall >= 60 ? '#eab308' : '#ef4444'} size={90} />
-                <ScoreRing value={health.maintainability || 0} label="Maintainability" color="#60a5fa" size={80} />
-                <ScoreRing value={health.security || 0} label="Security" color="#10b981" size={80} />
-                <ScoreRing value={health.architecture || 0} label="Architecture" color="#f59e0b" size={80} />
-                <ScoreRing value={health.documentation || 0} label="Documentation" color="#a78bfa" size={80} />
-              </div>
-
-              {/* Explainable Health */}
-              <HealthScoreBreakdown health={health} metrics={metrics} findings={security} />
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <StatCard
+                label="Overall Health"
+                value={health.overall != null ? `${Math.round(health.overall)}/100` : "—"}
+                tone={scoreTone(health.overall)}
+              />
+              <StatCard
+                label="Total Lines"
+                value={(metrics.totalLines || 0).toLocaleString()}
+                sublabel={`${metrics.fileCount || data.analyzedFiles || 0} files analyzed`}
+              />
+              <StatCard
+                label="Functions"
+                value={(metrics.functionCount || 0).toLocaleString()}
+                sublabel={`Avg ${Math.round(metrics.avgFunctionLength || 0)} lines · Max nest ${metrics.maxNestingDepth || 0}`}
+              />
+              <StatCard
+                label="Security Findings"
+                value={allSecurityItems.length}
+                tone={allSecurityItems.length === 0 ? "success" : "warning"}
+                sublabel={`${complexityFindings.length} complexity alerts`}
+              />
             </div>
-          )}
 
-          {/* ── COMPLEXITY ── */}
-          {activeTab === 'complexity' && (() => {
-            const compFindings = findings.filter(f => f.category === 'COMPLEXITY');
-            return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '10px' }}>
-                  <MetricCard title="Total LOC" value={(metrics.totalLines || 0).toLocaleString()} />
-                  <MetricCard title="Files Analyzed" value={metrics.fileCount || 0} />
-                  <MetricCard title="Total Functions" value={(metrics.functionCount || 0).toLocaleString()} />
-                  <MetricCard title="Avg Fn Length" value={Math.round(metrics.avgFunctionLength || 0)} subtitle="lines" />
-                  <MetricCard title="Largest Function" value={metrics.largestFunction || 0} subtitle="lines" accent={metrics.largestFunction > 100 ? '#ef4444' : metrics.largestFunction > 50 ? '#eab308' : '#22c55e'} />
-                  <MetricCard title="Max Nesting" value={metrics.maxNestingDepth || 0} subtitle="levels deep" accent={metrics.maxNestingDepth > 4 ? '#ef4444' : metrics.maxNestingDepth > 2 ? '#eab308' : '#22c55e'} />
-                  <MetricCard title="Avg Cyclomatic" value={metrics.avgCyclomaticComplexity ? metrics.avgCyclomaticComplexity.toFixed(1) : 0} subtitle="paths/file" accent={metrics.avgCyclomaticComplexity > 15 ? '#ef4444' : metrics.avgCyclomaticComplexity > 10 ? '#eab308' : '#22c55e'} />
-                  <MetricCard title="Avg Cognitive" value={metrics.avgCognitiveComplexity ? metrics.avgCognitiveComplexity.toFixed(1) : 0} subtitle="mental effort" accent={metrics.avgCognitiveComplexity > 15 ? '#ef4444' : metrics.avgCognitiveComplexity > 10 ? '#eab308' : '#22c55e'} />
-                  <MetricCard title="Large Files" value={metrics.largeFilesCount || 0} subtitle=">300 LOC" accent={metrics.largeFilesCount > 5 ? '#ef4444' : metrics.largeFilesCount > 0 ? '#eab308' : '#22c55e'} />
-                  <MetricCard title="Dead Code" value={metrics.deadCodeIndicators || 0} subtitle="indicators" accent={metrics.deadCodeIndicators > 5 ? '#ef4444' : '#eab308'} />
-                  <MetricCard title="Duplicate Blocks" value={metrics.duplicateCodeBlocks || 0} subtitle="clones" accent={metrics.duplicateCodeBlocks > 5 ? '#ef4444' : '#eab308'} />
-                  <MetricCard title="React Components" value={metrics.componentCount || 0} accent="#60a5fa" />
-                  <MetricCard title="Hook Usage" value={metrics.hookUsageCount || 0} subtitle="hook calls" accent="#a78bfa" />
-                  <MetricCard title="Dependencies" value={metrics.dependencyCount || 0} subtitle="import refs" />
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <StatCard
+                label="Avg Cyclomatic"
+                value={metrics.avgCyclomaticComplexity ? metrics.avgCyclomaticComplexity.toFixed(1) : "0"}
+                sublabel="Paths per function"
+              />
+              <StatCard
+                label="Avg Cognitive"
+                value={metrics.avgCognitiveComplexity ? metrics.avgCognitiveComplexity.toFixed(1) : "0"}
+                sublabel="Mental effort"
+              />
+              <StatCard
+                label="Large Files (>300 LOC)"
+                value={metrics.largeFilesCount || 0}
+                tone={(metrics.largeFilesCount || 0) > 0 ? "warning" : "success"}
+              />
+              <StatCard
+                label="Duplicate Blocks"
+                value={metrics.duplicateCodeBlocks || 0}
+                sublabel={`${metrics.deadCodeIndicators || 0} dead code indicators`}
+              />
+            </div>
+
+            {files.length > 0 && (
+              <Card padding="md">
+                <CardHeader title="Structural Highlights" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="p-3 rounded-[var(--radius-md)] bg-[var(--surface-2)] border border-[var(--border-subtle)]">
+                    <div className="text-[11px] text-[var(--text-tertiary)]">Largest File</div>
+                    <div className="font-mono text-xs font-semibold text-[var(--text-primary)] truncate mt-1">
+                      {insights.largestFile?.path?.split("/").pop() || "—"}
+                    </div>
+                    <div className="font-mono text-[11px] text-[var(--text-secondary)]">
+                      {insights.largestFile?.metrics?.linesOfCode || 0} LOC
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-[var(--radius-md)] bg-[var(--surface-2)] border border-[var(--border-subtle)]">
+                    <div className="text-[11px] text-[var(--text-tertiary)]">Largest Function</div>
+                    <div className="font-mono text-xs font-semibold text-[var(--text-primary)] truncate mt-1">
+                      {insights.largestFn?.path?.split("/").pop() || "—"}
+                    </div>
+                    <div className="font-mono text-[11px] text-[var(--text-secondary)]">
+                      {insights.largestFn?.metrics?.largestFunction || 0} lines
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-[var(--radius-md)] bg-[var(--surface-2)] border border-[var(--border-subtle)]">
+                    <div className="text-[11px] text-[var(--text-tertiary)]">Most Imported Module</div>
+                    <div className="font-mono text-xs font-semibold text-[var(--text-primary)] truncate mt-1">
+                      {insights.mostConnectedNode?.label?.split("/").pop() || "—"}
+                    </div>
+                    <div className="font-mono text-[11px] text-[var(--text-secondary)]">
+                      Highest fan-in
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-[var(--radius-md)] bg-[var(--surface-2)] border border-[var(--border-subtle)]">
+                    <div className="text-[11px] text-[var(--text-tertiary)]">Largest Folder</div>
+                    <div className="font-mono text-xs font-semibold text-[var(--text-primary)] truncate mt-1">
+                      {insights.largestFolder?.[0] || "—"}
+                    </div>
+                    <div className="font-mono text-[11px] text-[var(--text-secondary)]">
+                      {insights.largestFolder?.[1]?.loc || 0} LOC
+                    </div>
+                  </div>
                 </div>
-                {compFindings.length > 0 && (
-                  <div style={{ padding: '16px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}>
-                    <SectionLabel color="#f97316" label={`High Complexity Functions (${compFindings.length})`} />
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px' }}>
-                      {compFindings.map((f, i) => {
-                        const m = f.metrics || {};
-                        const cc = m.cyclomaticComplexity ?? '-';
-                        const cog = m.cognitiveComplexity ?? '-';
-                        const depth = m.maxNestingDepth ?? '-';
-                        const sevCol = f.severity === 'VERY_HIGH' ? '#ef4444' : f.severity === 'HIGH' ? '#f97316' : '#eab308';
-                        return (
-                          <div key={i} style={{ padding: '12px 14px', border: '1px solid rgba(255,255,255,0.05)', background: 'rgba(255,255,255,0.02)', borderLeft: `3px solid ${sevCol}` }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '8px' }}>
-                              <div>
-                                <div style={{ fontFamily: 'monospace', fontSize: '13px', color: '#fff', fontWeight: 'bold' }}>
-                                  {f.symbol || 'Anonymous Function'}
-                                </div>
-                                <div style={{ fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.4)', marginTop: '4px' }}>
-                                  {f.file.split('/').pop()}:{f.startLine}
-                                </div>
-                              </div>
-                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                                <span style={{ fontFamily: 'monospace', fontSize: '9px', padding: '3px 6px', background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.1)' }}>CC: {cc}</span>
-                                <span style={{ fontFamily: 'monospace', fontSize: '9px', padding: '3px 6px', background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.1)' }}>COG: {cog}</span>
-                                <span style={{ fontFamily: 'monospace', fontSize: '9px', padding: '3px 6px', background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.1)' }}>NEST: {depth}</span>
-                              </div>
+              </Card>
+            )}
+          </div>
+        )}
+
+        {/* ── 2. HEALTH ── */}
+        {activeTab === "health" && (
+          <div className="space-y-4">
+            <Card padding="md">
+              <CardHeader
+                title="Composite Health Score"
+                description="Maintainability (35%) · Security (35%) · Architecture (20%) · Documentation (10%)"
+              />
+              <div className="flex flex-wrap items-center justify-around gap-6 py-2">
+                <ScoreRing
+                  value={health.overall || 0}
+                  label="Overall"
+                  color={scoreColor(health.overall)}
+                  size={98}
+                />
+                <ScoreRing value={health.maintainability || 0} label="Maintainability" color="var(--info)" />
+                <ScoreRing value={health.security || 0} label="Security" color="var(--success)" />
+                <ScoreRing value={health.architecture || 0} label="Architecture" color="var(--warning)" />
+                <ScoreRing value={health.documentation || 0} label="Documentation" color="var(--accent)" />
+              </div>
+            </Card>
+
+            <HealthScoreBreakdown health={health} metrics={metrics} findings={security} />
+
+            {complexityFindings.length > 0 && (
+              <Card padding="md" className="space-y-3">
+                <CardHeader
+                  title={`High-Complexity Functions (${complexityFindings.length})`}
+                  description="Functions flagged for elevated cyclomatic, cognitive, or nesting complexity"
+                />
+                <div className="space-y-2.5">
+                  {complexityFindings.map((f, i) => {
+                    const m = f.metrics || {};
+                    return (
+                      <div
+                        key={f.id || i}
+                        className="p-3.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-2)] space-y-2"
+                        style={{
+                          borderLeft: `3px solid ${
+                            f.severity === "VERY_HIGH" ? "var(--danger)" : "var(--warning)"
+                          }`,
+                        }}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                              {f.symbol || "Anonymous Function"}
                             </div>
-                            <div style={{ fontFamily: 'sans-serif', fontSize: '12px', color: 'rgba(255,255,255,0.7)', lineHeight: '1.5', marginBottom: '8px' }}>
-                              {f.explanation}
+                            <div className="font-mono text-[11px] text-[var(--text-tertiary)]">
+                              {f.file}:{f.startLine}
                             </div>
-                            {f.recommendation && (
-                              <div style={{ padding: '8px 10px', background: 'rgba(34,197,94,0.05)', border: '1px solid rgba(34,197,94,0.15)', borderLeft: '2px solid #22c55e', fontFamily: 'sans-serif', fontSize: '11px', color: 'rgba(255,255,255,0.6)', lineHeight: '1.4' }}>
-                                <span style={{ color: '#22c55e', fontWeight: 'bold', marginRight: '6px' }}>Recommendation:</span>
-                                {f.recommendation}
-                              </div>
-                            )}
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* ── FINDINGS (Code Quality) ── */}
-          {activeTab === 'findings' && (
-            <SecurityPanel findings={findings} />
-          )}
-
-          {/* ── STRUCTURE ── */}
-          {activeTab === 'structure' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ padding: '16px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}>
-                <SectionLabel color="#60a5fa" label="Folder Structure & Metrics" />
-                {filesLoading ? <SkeletonTable rows={6} /> : <FolderTree files={files} />}
-              </div>
-              {files.length > 0 && (
-                <div style={{ padding: '16px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}>
-                  <SectionLabel color="#60a5fa" label="Largest Files" />
-                  <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <thead><tr><th style={{ textAlign: 'left' }}>File</th><th style={{ textAlign: 'right' }}>LOC</th><th style={{ textAlign: 'right' }}>Functions</th><th style={{ textAlign: 'right' }}>Type</th></tr></thead>
-                    <tbody>
-                      {[...files].filter(f => f.metrics).sort((a, b) => (b.metrics?.linesOfCode || 0) - (a.metrics?.linesOfCode || 0)).slice(0, 10).map(f => (
-                        <tr key={f.id}
-                          onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.02)'}
-                          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                          <td style={{ maxWidth: '300px' }}>
-                            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: '10px' }}>
-                              <span style={{ color: '#8b5cf6', marginRight: '6px' }}>📄</span>{f.path}
-                            </div>
-                          </td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace', color: f.metrics.linesOfCode > 300 ? '#ef4444' : 'rgba(255,255,255,0.6)' }}>{f.metrics.linesOfCode}</td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace', color: 'rgba(255,255,255,0.5)' }}>{f.metrics.functionCount}</td>
-                          <td style={{ textAlign: 'right' }}>
-                            <span style={{ fontFamily: 'monospace', fontSize: '8px', color: 'rgba(255,255,255,0.4)', border: '1px solid rgba(255,255,255,0.08)', padding: '1px 6px' }}>{f.classification?.type || f.extension}</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          <div className="flex items-center gap-1.5">
+                            <Badge tone="neutral" mono size="sm">
+                              CC: {m.cyclomaticComplexity ?? "—"}
+                            </Badge>
+                            <Badge tone="neutral" mono size="sm">
+                              COG: {m.cognitiveComplexity ?? "—"}
+                            </Badge>
+                            <Badge tone="neutral" mono size="sm">
+                              NEST: {m.maxNestingDepth ?? "—"}
+                            </Badge>
+                          </div>
+                        </div>
+                        {f.explanation && (
+                          <p className="text-xs text-[var(--text-secondary)] m-0">{f.explanation}</p>
+                        )}
+                        {f.recommendation && (
+                          <div className="px-2.5 py-1.5 rounded-[var(--radius-xs)] bg-[var(--success-bg)] border border-[var(--success-border)] text-xs text-[var(--text-primary)]">
+                            <span className="font-semibold text-[var(--success)] mr-1">Tip:</span>
+                            {f.recommendation}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          )}
+              </Card>
+            )}
+          </div>
+        )}
 
-          {/* ── INSIGHTS ── */}
-          {activeTab === 'insights' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {filesLoading ? <SkeletonCard lines={4} /> : (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '8px' }}>
-                    <InsightCard label="Largest File" value={insights.largestFile?.path?.split('/').pop()} sub={`${insights.largestFile?.metrics?.linesOfCode || 0} LOC`} color="#ef4444" />
-                    <InsightCard label="Largest Function" value={insights.largestFn?.path?.split('/').pop()} sub={`${insights.largestFn?.metrics?.largestFunction || 0} lines`} color="#f97316" />
-                    <InsightCard label="Most Connected" value={insights.mostConnectedNode?.label?.split('/').pop() || 'N/A'} sub="most import targets" color="#8b5cf6" />
-                    <InsightCard label="Largest Folder" value={insights.largestFolder?.[0]} sub={`${insights.largestFolder?.[1]?.loc || 0} LOC, ${insights.largestFolder?.[1]?.files || 0} files`} color="#60a5fa" />
-                    <InsightCard label="Avg File Size" value={`${insights.avgSize ? (insights.avgSize / 1024).toFixed(1) : 0} KB`} sub="bytes per file" />
-                    <InsightCard label="React Components" value={insights.totalComponents || 0} sub="component functions" color="#60a5fa" />
-                    <InsightCard label="React Hooks Used" value={insights.totalHooks || 0} sub="hook invocations" color="#a78bfa" />
-                    <InsightCard label="Total Files" value={files.length} sub={`${files.filter(f => f.isAnalyzed).length} deep-analyzed`} />
-                  </div>
-                  {files.length === 0 && (
-                    <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.25)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                      Loading file data... if this persists, try refreshing.
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
-          {/* ── SECURITY ── */}
-          {activeTab === 'security' && <SecurityPanel findings={security} />}
-
-          {/* ── DEPENDENCY GRAPH ── */}
-          {activeTab === 'architecture' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {architecture.summary && (
-                <div style={{ padding: '16px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}>
-                  <SectionLabel color="#8b5cf6" label="Architecture Summary" />
-                  <div style={{ fontFamily: 'sans-serif', fontSize: '13px', color: 'rgba(255,255,255,0.75)', lineHeight: '1.7' }}>
-                    {architecture.summary}
-                  </div>
+        {/* ── 3. ARCHITECTURE ── */}
+        {activeTab === "architecture" && (
+          <div className="space-y-4">
+            <Card padding="md">
+              <CardHeader
+                title="Architecture Summary"
+                description="System design patterns, module roles, and coupling overview"
+                action={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActiveTab("dependencies")}
+                  >
+                    View Dependency Graph →
+                  </Button>
+                }
+              />
+              {architecture.summary ? (
+                <div className="text-[13px] text-[var(--text-primary)] leading-relaxed">
+                  <ReactMarkdown>{architecture.summary}</ReactMarkdown>
                 </div>
+              ) : (
+                <EmptyState
+                  title="No architecture summary generated"
+                  description="Inspect the Dependencies and Files tabs for structural relationships."
+                />
               )}
-              <EnhancedDependencyGraph graph={graph} />
-            </div>
-          )}
+            </Card>
 
-          {/* ── ONBOARDING ── */}
-          {activeTab === 'onboarding' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ padding: '20px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}>
-                <SectionLabel color="#3b82f6" label="Developer Onboarding Guide" />
-                <div style={{ fontFamily: 'sans-serif', fontSize: '13px', color: 'rgba(255,255,255,0.8)', lineHeight: '1.75' }}>
-                  <ReactMarkdown>{onboarding.content || 'No onboarding guide generated.'}</ReactMarkdown>
-                </div>
-              </div>
-              {(onboarding.entryPoints?.length > 0 || onboarding.moduleFlow?.length > 0) && (
-                <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: '12px' }}>
-                  <div style={{ padding: '16px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}>
-                    <SectionLabel color="#10b981" label="Entry Points" />
-                    <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {onboarding.entryPoints?.map((ep, i) => (
-                        <li key={i} style={{ fontFamily: 'monospace', fontSize: '11px', color: 'rgba(255,255,255,0.7)' }}>{ep}</li>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <StatCard label="Import References" value={metrics.dependencyCount || 0} />
+              <StatCard label="React Components" value={metrics.componentCount || 0} />
+              <StatCard label="Hook Calls" value={metrics.hookUsageCount || 0} />
+              <StatCard
+                label="Graph Nodes / Edges"
+                value={`${graph.nodes?.length || 0} / ${graph.edges?.length || 0}`}
+              />
+            </div>
+
+            {(onboarding.entryPoints?.length > 0 || onboarding.moduleFlow?.length > 0) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Card padding="md">
+                  <CardHeader title="Entry Points" />
+                  {onboarding.entryPoints?.length > 0 ? (
+                    <ul className="m-0 pl-4 space-y-1.5 font-mono text-xs text-[var(--text-secondary)]">
+                      {onboarding.entryPoints.map((ep, i) => (
+                        <li key={i}>{ep}</li>
                       ))}
                     </ul>
-                  </div>
-                  <div style={{ padding: '16px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}>
-                    <SectionLabel color="#f59e0b" label="Module Learning Flow" />
-                    <ol style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {onboarding.moduleFlow?.map((mf, i) => (
-                        <li key={i} style={{ fontFamily: 'monospace', fontSize: '11px', color: 'rgba(255,255,255,0.7)' }}>{mf}</li>
+                  ) : (
+                    <p className="text-xs text-[var(--text-tertiary)] m-0">None identified.</p>
+                  )}
+                </Card>
+                <Card padding="md">
+                  <CardHeader title="Module Execution Flow" />
+                  {onboarding.moduleFlow?.length > 0 ? (
+                    <ol className="m-0 pl-4 space-y-1.5 font-mono text-xs text-[var(--text-secondary)]">
+                      {onboarding.moduleFlow.map((mf, i) => (
+                        <li key={i}>{mf}</li>
                       ))}
                     </ol>
-                  </div>
+                  ) : (
+                    <p className="text-xs text-[var(--text-tertiary)] m-0">None identified.</p>
+                  )}
+                </Card>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── 4. FILES ── */}
+        {activeTab === "files" && (
+          <div className="space-y-4">
+            <Card padding="md">
+              <CardHeader
+                title="Folder Breakdown"
+                description="Lines of code and function density grouped by directory"
+              />
+              {filesLoading ? (
+                <SkeletonCard lines={4} />
+              ) : folders.length === 0 ? (
+                <EmptyState title="No file metrics recorded for this scan" />
+              ) : (
+                <div className="space-y-2">
+                  {folders.map(([folder, fdata]) => (
+                    <div
+                      key={folder}
+                      className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-2)]"
+                    >
+                      <div className="flex items-center justify-between gap-4 text-xs mb-1.5">
+                        <span className="font-mono font-medium text-[var(--text-primary)] truncate">
+                          {folder}
+                        </span>
+                        <div className="flex items-center gap-4 font-mono text-[11px] text-[var(--text-secondary)] shrink-0">
+                          <span>{fdata.files} files</span>
+                          <span>{fdata.loc.toLocaleString()} LOC</span>
+                          <span>{fdata.functions} fns</span>
+                        </div>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-[var(--bg-muted)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[var(--accent)]"
+                          style={{ width: `${(fdata.loc / maxFolderLOC) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
+            </Card>
+
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)] m-0">
+                Analyzed Files ({filteredFiles.length})
+              </h2>
+              <SearchInput
+                size="sm"
+                value={fileSearch}
+                onChange={(e) => setFileSearch(e.target.value)}
+                onClear={() => setFileSearch("")}
+                placeholder="Filter files by path..."
+                className="w-full sm:w-64"
+              />
             </div>
-          )}
 
-          {/* ── AI ASSISTANT ── */}
-          {activeTab === 'ai' && <AIAssistant scanId={data.id} />}
+            <DataTable
+              columns={fileColumns}
+              data={filteredFiles}
+              loading={filesLoading}
+              minWidth="580px"
+              emptyState={<EmptyState title="No matching files" />}
+            />
+          </div>
+        )}
 
-        </div>
+        {/* ── 5. SECURITY ── */}
+        {activeTab === "security" && (
+          <SecurityPanel
+            findings={allSecurityItems}
+            repoFullName={data.repository?.fullName}
+            onInspectFile={(filePath, lineNum) => {
+              const fullName = data.repository?.fullName;
+              if (!fullName || !fullName.includes("/")) return;
+              const [owner, repo] = fullName.split("/");
+              const qp = new URLSearchParams({ owner, repo, file: filePath });
+              if (lineNum) qp.set("line", String(lineNum));
+              navigate(`/explorer?${qp.toString()}`);
+            }}
+          />
+        )}
+
+        {/* ── 6. DEPENDENCIES ── */}
+        {activeTab === "dependencies" && (
+          <DependencyGraphWorkspace
+            graph={graph}
+            repoFullName={data.repository?.fullName}
+            heightClass="h-[640px]"
+          />
+        )}
+
+        {/* ── 7. DOCUMENTATION ── */}
+        {activeTab === "documentation" && (
+          <div className="space-y-4">
+            <Card padding="md">
+              <CardHeader
+                title="Developer Onboarding Guide"
+                description="Automatically generated orientation for contributors"
+                action={
+                  <Button size="sm" variant="secondary" onClick={() => setExportOpen(true)}>
+                    Export Markdown / PDF
+                  </Button>
+                }
+              />
+              <div className="text-[13px] text-[var(--text-primary)] leading-relaxed">
+                <ReactMarkdown>
+                  {onboarding.content || "No onboarding guide generated for this scan."}
+                </ReactMarkdown>
+              </div>
+            </Card>
+
+            {data.repository?.fullName?.includes("/") && (
+              <Card padding="md" className="space-y-3">
+                <CardHeader
+                  title="Synthesized Repository Documentation"
+                  description="Generated from Code Explorer file analyses for this repository"
+                  action={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={docsLoading}
+                      onClick={handleGenerateRepoDocs}
+                    >
+                      {generatedDocs ? "Regenerate Docs" : "Load Repo Docs"}
+                    </Button>
+                  }
+                />
+                {docsError && <ErrorState message={docsError} onRetry={handleGenerateRepoDocs} />}
+                {generatedDocs && (
+                  <div className="text-[13px] text-[var(--text-primary)] leading-relaxed">
+                    <ReactMarkdown>{generatedDocs}</ReactMarkdown>
+                  </div>
+                )}
+              </Card>
+            )}
+          </div>
+        )}
+
+        {/* ── 8. AI ASSISTANT ── */}
+        {activeTab === "ai" && <AIAssistant scanId={data.id} />}
       </div>
 
-      <ExportModal isOpen={exportOpen} onClose={() => setExportOpen(false)} scanData={{ ...data, metrics, securityFindings: security }} />
+      <ExportModal
+        isOpen={exportOpen}
+        onClose={() => setExportOpen(false)}
+        scanData={{ ...data, metrics, securityFindings: allSecurityItems }}
+      />
     </DashboardLayout>
   );
 }

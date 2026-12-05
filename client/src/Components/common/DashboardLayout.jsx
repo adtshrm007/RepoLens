@@ -4,79 +4,99 @@ import Sidebar from "./Sidebar.jsx";
 import DashboardNavbar from "./DashboardNavbar.jsx";
 import GlobalSearch from "../ui/GlobalSearch.jsx";
 
+const COLLAPSE_STORAGE_KEY = "repolens-sidebar-collapsed";
+
 export default function DashboardLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSE_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
   const navigate = useNavigate();
 
-  // Global Keyboard Shortcuts
+  const handleToggleCollapse = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(COLLAPSE_STORAGE_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  // Global keyboard shortcuts (Cmd/Ctrl+K, G+D, G+R, G+A)
   useEffect(() => {
     let keySeq = [];
     let timeout;
-    
+
     const handleKeyDown = (e) => {
-      // Cmd+K / Ctrl+K for Search
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearchOpen(true);
+        setSearchOpen((prev) => !prev);
         return;
       }
 
-      // Avoid triggering navigation if typing in an input
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      const tag = e.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target.isContentEditable) {
+        return;
+      }
 
-      // Sequential shortcuts (G D, G R, G A)
       keySeq.push(e.key.toLowerCase());
       if (timeout) clearTimeout(timeout);
-      
-      const seqStr = keySeq.join('');
-      if (seqStr === 'gd') {
-        navigate('/dashboard');
+
+      const seqStr = keySeq.join("");
+      if (seqStr === "gd") {
+        navigate("/dashboard");
         keySeq = [];
-      } else if (seqStr === 'gr') {
-        navigate('/repositories');
+      } else if (seqStr === "gr") {
+        navigate("/repositories");
         keySeq = [];
-      } else if (seqStr === 'ga') {
-        navigate('/analysis');
+      } else if (seqStr === "ga") {
+        navigate("/analysis");
         keySeq = [];
       } else {
-        timeout = setTimeout(() => { keySeq = []; }, 500);
+        timeout = setTimeout(() => {
+          keySeq = [];
+        }, 500);
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown);
       if (timeout) clearTimeout(timeout);
     };
   }, [navigate]);
 
   return (
-    <div className="flex h-screen overflow-hidden relative" style={{ background: "#050508" }}>
-      {/* ── Landing-style animated background ── */}
-      <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-b from-[#1a1a24] via-[#08080f] to-[#050508] animate-gradient pointer-events-none z-0" />
-      <div className="absolute top-0 -left-4 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-[0.06] animate-blob pointer-events-none z-0" />
-      <div className="absolute top-0 -right-4 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-[0.06] animate-blob animation-delay-2000 pointer-events-none z-0" />
-      <div className="absolute top-60 left-1/3 w-72 h-72 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-[0.04] animate-blob animation-delay-4000 pointer-events-none z-0" />
-
-      {/* ── Subtle grid overlay ── */}
-      <div
-        className="absolute inset-0 pointer-events-none z-0"
-        style={{
-          backgroundImage: `linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px)`,
-          backgroundSize: "48px 48px",
-        }}
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)]">
+      <Sidebar
+        isOpen={sidebarOpen}
+        setIsOpen={setSidebarOpen}
+        collapsed={collapsed}
+        onToggleCollapse={handleToggleCollapse}
+        onSearchOpen={() => setSearchOpen(true)}
       />
 
-      <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} onSearchOpen={() => setSearchOpen(true)} />
       <GlobalSearch isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 relative z-10 md:ml-[200px]">
-        <DashboardNavbar toggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
-        <main className="flex-1 overflow-auto p-3 sm:p-4 md:p-6">
-          <div className="max-w-[1200px] mx-auto w-full">
-            {children}
-          </div>
+      <div
+        className={`flex-1 flex flex-col min-w-0 transition-[padding-left] duration-[var(--transition-base)] ${
+          collapsed ? "md:pl-[64px]" : "md:pl-[240px]"
+        }`}
+      >
+        <DashboardNavbar
+          toggleSidebar={() => setSidebarOpen((o) => !o)}
+          onSearchOpen={() => setSearchOpen(true)}
+        />
+        <main className="flex-1 overflow-auto p-4 sm:p-6 custom-scrollbar">
+          <div className="max-w-[1360px] mx-auto w-full">{children}</div>
         </main>
       </div>
     </div>

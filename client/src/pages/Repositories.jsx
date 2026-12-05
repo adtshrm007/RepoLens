@@ -1,171 +1,496 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../Components/common/DashboardLayout.jsx";
 import api from "../services/api.js";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useToast } from "../context/ToastContext.jsx";
+import {
+  PageHeader,
+  FilterBar,
+  SearchInput,
+  Select,
+  DataTable,
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+} from "../Components/ui/index.js";
+
+function statusTone(status) {
+  if (!status) return "neutral";
+  if (status === "COMPLETED") return "success";
+  if (status === "SCANNING" || status === "ANALYZING") return "info";
+  if (status === "FAILED") return "danger";
+  return "neutral";
+}
+
+function scoreTone(score) {
+  if (score == null) return "neutral";
+  if (score >= 80) return "success";
+  if (score >= 60) return "warning";
+  return "danger";
+}
 
 export default function Repositories() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+
   const [repos, setRepos] = useState([]);
+  const [scans, setScans] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState("");
+  const [tokenExpired, setTokenExpired] = useState(false);
+  const [scanningKey, setScanningKey] = useState(null);
+
+  // Search, filter, sort state
   const [search, setSearch] = useState("");
+  const [visibility, setVisibility] = useState("all");
+  const [scanFilter, setScanFilter] = useState("all");
+  const [languageFilter, setLanguageFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("updated");
+
+  const loadData = useCallback(async () => {
+    const [reposRes, historyRes] = await Promise.all([
+      api.get("/repos"),
+      api.get("/analysis/history").catch(() => ({ data: [] })),
+    ]);
+    return {
+      repos: Array.isArray(reposRes.data) ? reposRes.data : [],
+      scans: Array.isArray(historyRes.data) ? historyRes.data : [],
+    };
+  }, []);
 
   useEffect(() => {
-    const fetchRepos = async () => {
-      try {
-        const { data } = await api.get("/repos");
-        setRepos(data || []);
-      } catch (err) {
+    let active = true;
+    loadData()
+      .then((res) => {
+        if (!active) return;
+        setRepos(res.repos);
+        setScans(res.scans);
+      })
+      .catch((err) => {
+        if (!active) return;
         if (err?.response?.data?.code === "GITHUB_TOKEN_EXPIRED") {
+          setTokenExpired(true);
           setError("Your GitHub connection has expired.");
         } else {
           setError(err?.response?.data?.message || "Failed to fetch repositories.");
         }
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
-    fetchRepos();
-  }, []);
+  }, [loadData]);
 
-  const filtered = repos.filter(
-    (r) =>
-      r.name.toLowerCase().includes(search.toLowerCase()) ||
-      r.language?.toLowerCase().includes(search.toLowerCase())
-  );
+  const handleRetry = async () => {
+    setLoading(true);
+    setError("");
+    setTokenExpired(false);
+    try {
+      const res = await loadData();
+      setRepos(res.repos);
+      setScans(res.scans);
+    } catch (err) {
+      if (err?.response?.data?.code === "GITHUB_TOKEN_EXPIRED") {
+        setTokenExpired(true);
+        setError("Your GitHub connection has expired.");
+      } else {
+        setError(err?.response?.data?.message || "Failed to fetch repositories.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Map latest scan per repository (history is ordered desc by createdAt)
+  const latestScanByRepo = useMemo(() => {
+    const map = new Map();
+    for (const s of scans) {
+      const full = s.repository?.fullName?.toLowerCase();
+      const name = s.repository?.name?.toLowerCase();
+      if (full && !map.has(full)) map.set(full, s);
+      if (name && !map.has(name)) map.set(name, s);
+    }
+    return map;
+  }, [scans]);
+
+  // Enrich repos with latest scan metadata
+  const enrichedRepos = useMemo(() => {
+    return repos.map((r) => {
+      const keyFull = r.full_name?.toLowerCase();
+      const keyName = r.name?.toLowerCase();
+      const latestScan =
+        (keyFull && latestScanByRepo.get(keyFull)) ||
+        (keyName && latestScanByRepo.get(keyName)) ||
+        null;
+      return {
+        ...r,
+        ownerLogin: r.owner?.login || user?.username || "",
+        latestScan,
+      };
+    });
+  }, [repos, latestScanByRepo, user]);
+
+  const languages = useMemo(() => {
+    const set = new Set();
+    repos.forEach((r) => {
+      if (r.language) set.add(r.language);
+    });
+    return Array.from(set).sort();
+  }, [repos]);
+
+  const filteredAndSorted = useMemo(() => {
+    const q = search.trim().toLowerCase();
+
+    const filtered = enrichedRepos.filter((r) => {
+      if (q) {
+        const matchesName = r.name?.toLowerCase().includes(q);
+        const matchesOwner = r.ownerLogin?.toLowerCase().includes(q);
+        const matchesLang = r.language?.toLowerCase().includes(q);
+        if (!matchesName && !matchesOwner && !matchesLang) return false;
+      }
+      if (visibility === "public" && r.private) return false;
+      if (visibility === "private" && !r.private) return false;
+      if (scanFilter === "scanned" && !r.latestScan) return false;
+      if (scanFilter === "unscanned" && r.latestScan) return false;
+      if (languageFilter !== "all" && r.language !== languageFilter) return false;
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "name") return (a.name || "").localeCompare(b.name || "");
+      if (sortBy === "health") {
+        const ha = a.latestScan?.healthScore?.overall ?? -1;
+        const hb = b.latestScan?.healthScore?.overall ?? -1;
+        return hb - ha;
+      }
+      if (sortBy === "scanned") {
+        const ta = a.latestScan?.createdAt ? new Date(a.latestScan.createdAt).getTime() : 0;
+        const tb = b.latestScan?.createdAt ? new Date(b.latestScan.createdAt).getTime() : 0;
+        return tb - ta;
+      }
+      return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime();
+    });
+  }, [enrichedRepos, search, visibility, scanFilter, languageFilter, sortBy]);
+
+  const handleRunScan = async (e, repo) => {
+    e.stopPropagation();
+    const owner = repo.ownerLogin;
+    if (!owner) return;
+    const key = `${owner}/${repo.name}`;
+    setScanningKey(key);
+    try {
+      const { data } = await api.post("/scan", { owner, repoName: repo.name });
+      toast.success(`Started scan for ${repo.name}`);
+      navigate(`/scan/${data.scanId}`);
+    } catch (err) {
+      if (err?.response?.data?.code === "GITHUB_TOKEN_EXPIRED") {
+        setTokenExpired(true);
+        setError("Your GitHub connection has expired.");
+      } else {
+        toast.error(err?.response?.data?.message || "Failed to initiate scan.");
+      }
+      setScanningKey(null);
+    }
+  };
+
+  const columns = [
+    {
+      key: "name",
+      header: "Repository",
+      render: (repo) => (
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-[var(--text-primary)] truncate">
+              {repo.name}
+            </span>
+            <Badge tone={repo.private ? "warning" : "neutral"} size="sm">
+              {repo.private ? "Private" : "Public"}
+            </Badge>
+          </div>
+          <div className="text-[11px] font-mono text-[var(--text-tertiary)] truncate mt-0.5">
+            {repo.ownerLogin || "unknown"}
+            {repo.language ? ` · ${repo.language}` : ""}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "branch",
+      header: "Default Branch",
+      render: (repo) => (
+        <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] bg-[var(--surface-2)] border border-[var(--border-subtle)] px-2 py-0.5 rounded-[var(--radius-xs)]">
+          {repo.default_branch || "main"}
+        </span>
+      ),
+    },
+    {
+      key: "scanStatus",
+      header: "Latest Scan",
+      render: (repo) =>
+        repo.latestScan ? (
+          <Badge tone={statusTone(repo.latestScan.status)} dot size="sm">
+            {repo.latestScan.status}
+          </Badge>
+        ) : (
+          <span className="text-xs text-[var(--text-tertiary)]">Not scanned</span>
+        ),
+    },
+    {
+      key: "lastScanned",
+      header: "Last Scanned",
+      render: (repo) => (
+        <span className="font-mono text-xs text-[var(--text-secondary)]">
+          {repo.latestScan?.createdAt
+            ? new Date(repo.latestScan.createdAt).toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
+            : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "health",
+      header: "Health",
+      align: "right",
+      render: (repo) => {
+        const score = repo.latestScan?.healthScore?.overall;
+        if (score == null) return <span className="text-[var(--text-tertiary)]">—</span>;
+        return (
+          <Badge tone={scoreTone(score)} mono size="sm">
+            {Math.round(score)}/100
+          </Badge>
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      render: (repo) => {
+        const key = `${repo.ownerLogin}/${repo.name}`;
+        const isScanning = scanningKey === key;
+        return (
+          <div className="inline-flex items-center justify-end gap-1.5">
+            {repo.latestScan && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(`/scan/${repo.latestScan.id}`);
+                }}
+              >
+                Report
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (repo.ownerLogin) {
+                  navigate(`/repositories/${repo.ownerLogin}/${repo.name}`);
+                }
+              }}
+            >
+              Details
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={isScanning}
+              disabled={!repo.ownerLogin || (scanningKey !== null && !isScanning)}
+              onClick={(e) => handleRunScan(e, repo)}
+            >
+              Scan
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const hasActiveFilters =
+    search || visibility !== "all" || scanFilter !== "all" || languageFilter !== "all";
 
   return (
     <DashboardLayout>
-      <div className="space-y-4 animate-fade-up">
+      <div className="space-y-4 page-enter">
+        <PageHeader
+          eyebrow="Repositories"
+          title="Connected Repositories"
+          description="Browse synchronized GitHub repositories, inspect scan posture, and launch static + security scans."
+          actions={
+            <Button variant="outline" size="md" onClick={handleRetry} disabled={loading}>
+              Refresh
+            </Button>
+          }
+        />
 
-        {/* ── Header ── */}
-        <div
-          className="px-4 py-3 flex flex-col md:flex-row gap-3 items-start md:items-center justify-between"
-          style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.02)" }}
-        >
-          <div>
-            <h1 className="text-white font-mono text-[13px] tracking-wide mb-0.5">
-              Connected Repositories
-            </h1>
-            <p className="text-white/40 font-mono text-[11px]">
-              Manage and analyze your synchronized codebases.
-            </p>
-          </div>
-
-          {/* Search */}
-          <div className="relative w-full md:w-56 shrink-0">
-            <svg
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none"
-              style={{ color: "rgba(255,255,255,0.3)" }}
-              fill="none" stroke="currentColor" viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Search repositories..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-[11px] font-mono text-white placeholder-white/30 focus:outline-none transition-colors"
-              style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}
-              onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.25)")}
-              onBlur={(e) => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)")}
-            />
-          </div>
-        </div>
-
-        {/* ── Table Panel ── */}
-        <div
-          className="flex-1 bg-black/40 p-4 lg:p-6 overflow-hidden flex flex-col relative z-10"
-          style={{ border: "1px solid rgba(255,255,255,0.08)" }}
-        >
-          {loading ? (
-            <div className="flex-1 flex items-center justify-center">
-              <div className="text-white/40 font-mono text-[10px] animate-pulse uppercase tracking-widest">
-                SCANNING GITHUB REPOSITORIES_
-              </div>
-            </div>
-          ) : error ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-4">
-              <div
-                className="text-[#ef4444] font-mono text-[11px] uppercase tracking-widest text-center mb-4 p-4"
-                style={{ border: "1px solid rgba(239,68,68,0.2)", background: "rgba(239,68,68,0.03)" }}
+        {!user?.githubId && !loading && !error && (
+          <EmptyState
+            title="GitHub account not connected"
+            description="Connect your GitHub account to list and scan your repositories."
+            action={
+              <a
+                href={`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/auth/github`}
+                style={{ textDecoration: "none" }}
               >
-                {error}
-              </div>
-              {error === "Your GitHub connection has expired." && (
+                <Button variant="primary" size="md">
+                  Connect GitHub
+                </Button>
+              </a>
+            }
+          />
+        )}
+
+        {(user?.githubId || repos.length > 0 || loading) && !error && (
+          <>
+            <FilterBar
+              left={
+                <>
+                  <SearchInput
+                    size="sm"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onClear={() => setSearch("")}
+                    placeholder="Filter by name, owner, or language..."
+                    className="w-full sm:w-64"
+                  />
+                  <Select
+                    size="sm"
+                    value={visibility}
+                    onChange={(e) => setVisibility(e.target.value)}
+                    options={[
+                      { value: "all", label: "All visibility" },
+                      { value: "public", label: "Public" },
+                      { value: "private", label: "Private" },
+                    ]}
+                  />
+                  <Select
+                    size="sm"
+                    value={scanFilter}
+                    onChange={(e) => setScanFilter(e.target.value)}
+                    options={[
+                      { value: "all", label: "All scan states" },
+                      { value: "scanned", label: "Scanned" },
+                      { value: "unscanned", label: "Not scanned" },
+                    ]}
+                  />
+                  {languages.length > 0 && (
+                    <Select
+                      size="sm"
+                      value={languageFilter}
+                      onChange={(e) => setLanguageFilter(e.target.value)}
+                      options={[
+                        { value: "all", label: "All languages" },
+                        ...languages.map((lang) => ({ value: lang, label: lang })),
+                      ]}
+                    />
+                  )}
+                </>
+              }
+              right={
+                <div className="flex items-center gap-2">
+                  {hasActiveFilters && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setSearch("");
+                        setVisibility("all");
+                        setScanFilter("all");
+                        setLanguageFilter("all");
+                      }}
+                    >
+                      Reset
+                    </Button>
+                  )}
+                  <Select
+                    size="sm"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    options={[
+                      { value: "updated", label: "Sort: Recently updated" },
+                      { value: "scanned", label: "Sort: Last scanned" },
+                      { value: "health", label: "Sort: Health score" },
+                      { value: "name", label: "Sort: Name (A–Z)" },
+                    ]}
+                  />
+                </div>
+              }
+            />
+
+            <DataTable
+              columns={columns}
+              data={filteredAndSorted}
+              loading={loading}
+              minWidth="760px"
+              onRowClick={(repo) => {
+                if (repo.ownerLogin) {
+                  navigate(`/repositories/${repo.ownerLogin}/${repo.name}`);
+                }
+              }}
+              emptyState={
+                <EmptyState
+                  title={
+                    hasActiveFilters
+                      ? "No repositories match your filters"
+                      : "No repositories found"
+                  }
+                  description={
+                    hasActiveFilters
+                      ? "Try clearing your search or filter selections."
+                      : "Ensure your GitHub account has repositories accessible to RepoLens."
+                  }
+                  action={
+                    hasActiveFilters ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSearch("");
+                          setVisibility("all");
+                          setScanFilter("all");
+                          setLanguageFilter("all");
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    ) : null
+                  }
+                />
+              }
+            />
+          </>
+        )}
+
+        {error && (
+          <ErrorState
+            title="Unable to load repositories"
+            message={error}
+            onRetry={!tokenExpired ? handleRetry : undefined}
+            action={
+              tokenExpired ? (
                 <a
                   href={`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/auth/github`}
-                  className="px-6 py-2.5 bg-white text-black font-mono text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-white/90 transition-colors"
                   style={{ textDecoration: "none" }}
                 >
-                  Reconnect GitHub
+                  <Button variant="primary" size="sm">
+                    Reconnect GitHub
+                  </Button>
                 </a>
-              )}
-            </div>
-          ) : (
-            <div className="overflow-x-auto pb-2">
-              <table className="w-full text-left data-table border-collapse min-w-[600px]">
-                <thead>
-                <tr>
-                  <th>Repository Name</th>
-                  <th>Language</th>
-                  <th>Visibility</th>
-                  <th>Last Updated</th>
-                  <th className="text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((repo) => (
-                  <tr
-                    key={repo.id}
-                    className="group"
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.02)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                  >
-                    <td className="flex items-center gap-2">
-                      <svg className="w-3.5 h-3.5 shrink-0 text-white/30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
-                      </svg>
-                      <span className="text-white/80 group-hover:text-white transition-colors truncate max-w-[180px]">
-                        {repo.name}
-                      </span>
-                    </td>
-                    <td><span className="text-white/50">{repo.language || "—"}</span></td>
-                    <td>
-                      <span
-                        className={`text-[9px] uppercase tracking-widest px-1.5 py-0.5 border ${
-                          repo.private
-                            ? "border-[rgba(239,68,68,0.3)] text-[#ef4444] bg-[rgba(239,68,68,0.05)]"
-                            : "border-[rgba(34,197,94,0.3)] text-[#22c55e] bg-[rgba(34,197,94,0.05)]"
-                        }`}
-                      >
-                        {repo.private ? "Private" : "Public"}
-                      </span>
-                    </td>
-                    <td className="text-white/40">{new Date(repo.updated_at).toLocaleDateString()}</td>
-                    <td className="text-right">
-                      <a
-                        href={repo.owner?.login ? `/repositories/${repo.owner.login}/${repo.name}` : '#'}
-                        className="text-[9px] uppercase tracking-[0.1em] text-white/60 px-3 py-1 hover:bg-white hover:text-black transition-colors inline-block"
-                        style={{ border: "1px solid rgba(255,255,255,0.15)", textDecoration: "none" }}
-                      >
-                        Explore
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="text-center py-10 text-white/30 uppercase tracking-widest text-[10px]">
-                      NO MATCHING REPOSITORIES FOUND.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            </div>
-          )}
-        </div>
+              ) : null
+            }
+          />
+        )}
       </div>
     </DashboardLayout>
   );

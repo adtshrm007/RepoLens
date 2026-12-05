@@ -1,389 +1,698 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState, useCallback, useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import DashboardLayout from "../Components/common/DashboardLayout.jsx";
 import ManualAnalysisModal from "../Components/analysis/ManualAnalysisModal.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import api from "../services/api.js";
 import SparkLine from "../Components/ui/SparkLine.jsx";
 import { SeverityDonut, SeverityBars } from "../Components/ui/SeverityChart.jsx";
-import { SkeletonStats, SkeletonTable, SkeletonCard } from "../Components/ui/Skeleton.jsx";
+import {
+  PageHeader,
+  Card,
+  CardHeader,
+  StatCard,
+  DataTable,
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  SkeletonCard,
+} from "../Components/ui/index.js";
 
-// ─── Sub-components ────────────────────────────────────────────────────────
+const HEALTH_DIMENSIONS = [
+  { key: "maintainability", label: "Maintainability", weight: 35, color: "var(--info)" },
+  { key: "security", label: "Security", weight: 35, color: "var(--success)" },
+  { key: "architecture", label: "Architecture", weight: 20, color: "var(--warning)" },
+  { key: "documentation", label: "Documentation", weight: 10, color: "var(--accent)" },
+];
 
-function StatBlock({ label, value, sub, icon, accent = "rgba(255,255,255,0.8)", loading }) {
+function scoreTone(score) {
+  if (score == null) return "neutral";
+  if (score >= 80) return "success";
+  if (score >= 60) return "warning";
+  return "danger";
+}
+
+function scoreColor(score) {
+  if (score == null) return "var(--text-tertiary)";
+  if (score >= 80) return "var(--success)";
+  if (score >= 60) return "var(--warning)";
+  return "var(--danger)";
+}
+
+function HealthRing({ score, size = 92 }) {
+  const r = size / 2 - 7;
+  const circ = 2 * Math.PI * r;
+  const safe = score != null ? Math.max(0, Math.min(100, score)) : 0;
+  const fill = (safe / 100) * circ;
+  const cx = size / 2;
+  const cy = size / 2;
+  const color = scoreColor(score);
+
   return (
-    <div className="p-4 relative overflow-hidden group"
-      style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}>
-      <div style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: "0.18em", marginBottom: "8px" }}>
-        {label}
-      </div>
-      {loading ? (
-        <div className="skeleton" style={{ width: "60%", height: "24px", marginBottom: "6px" }} />
-      ) : (
-        <div style={{ fontFamily: "monospace", fontSize: "22px", fontWeight: "800", color: accent, lineHeight: 1, marginBottom: "4px" }}>
-          {value}
-        </div>
-      )}
-      {sub && !loading && (
-        <div style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.25)", textTransform: "uppercase", letterSpacing: "0.1em" }}>
-          {sub}
-        </div>
-      )}
-      {/* Subtle icon watermark */}
-      <div className="absolute right-3 bottom-3 opacity-[0.04] text-white text-4xl select-none pointer-events-none">
-        {icon}
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <circle
+          cx={cx}
+          cy={cy}
+          r={r}
+          fill="none"
+          stroke="var(--border-default)"
+          strokeWidth="6"
+        />
+        {score != null && (
+          <circle
+            cx={cx}
+            cy={cy}
+            r={r}
+            fill="none"
+            stroke={color}
+            strokeWidth="6"
+            strokeDasharray={`${fill} ${circ - fill}`}
+            strokeLinecap="round"
+            transform={`rotate(-90 ${cx} ${cy})`}
+            style={{ transition: "stroke-dasharray 0.6s cubic-bezier(0.2, 0, 0, 1)" }}
+          />
+        )}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-mono text-xl font-bold leading-none" style={{ color }}>
+          {score != null ? Math.round(score) : "—"}
+        </span>
+        <span className="text-[10px] font-mono text-[var(--text-tertiary)] mt-0.5">
+          /100
+        </span>
       </div>
     </div>
   );
 }
 
-function ScorePill({ score }) {
-  const color = score >= 80 ? "#22c55e" : score >= 60 ? "#eab308" : "#ef4444";
-  const label = score >= 80 ? "HEALTHY" : score >= 60 ? "FAIR" : "AT RISK";
-  return (
-    <span style={{
-      fontFamily: "monospace", fontSize: "8px", fontWeight: "bold",
-      color, border: `1px solid ${color}44`, background: `${color}0f`,
-      padding: "2px 6px", textTransform: "uppercase", letterSpacing: "0.12em"
-    }}>
-      {label}
-    </span>
-  );
+async function loadDashboardStats() {
+  try {
+    const { data } = await api.get("/analysis/dashboard-stats");
+    return data;
+  } catch {
+    const [reposRes, historyRes] = await Promise.all([
+      api.get("/repos"),
+      api.get("/analysis/history"),
+    ]);
+    const repos = Array.isArray(reposRes.data) ? reposRes.data : [];
+    const analyses = Array.isArray(historyRes.data) ? historyRes.data : [];
+    const validScores = analyses.filter((a) => a.healthScore?.overall != null);
+    const avgHealth = validScores.length
+      ? Math.round(
+          validScores.reduce((s, a) => s + a.healthScore.overall, 0) / validScores.length
+        )
+      : null;
+    const securityBySeverity = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+    analyses.forEach((a) =>
+      (a.findings || []).forEach((f) => {
+        const sev = f.severity?.toUpperCase();
+        if (sev && securityBySeverity[sev] !== undefined) securityBySeverity[sev]++;
+      })
+    );
+    return {
+      totalRepositories: repos.length,
+      totalScans: analyses.length,
+      completedScans: analyses.filter((a) => a.status === "COMPLETED").length,
+      totalFilesAnalyzed: 0,
+      totalFunctions: 0,
+      totalComponents: 0,
+      securityBySeverity,
+      avgHealth,
+      largestRepo: null,
+      mostComplexRepo: null,
+      recentScans: analyses.slice(0, 6).map((a) => ({
+        id: a.id,
+        repository: a.repository,
+        healthScore: a.healthScore,
+        createdAt: a.createdAt,
+        totalFiles: 0,
+      })),
+      healthTrend: validScores.slice(-10).map((a) => ({
+        date: a.createdAt,
+        overall: a.healthScore.overall,
+        repoName: a.repository?.name || "Unknown",
+      })),
+    };
+  }
 }
-
-function ScoreDelta({ current, previous }) {
-  if (previous == null || current == null) return null;
-  const delta = current - previous;
-  if (delta === 0) return <span style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.3)" }}>—</span>;
-  const up = delta > 0;
-  return (
-    <span style={{ fontFamily: "monospace", fontSize: "9px", fontWeight: "bold", color: up ? "#22c55e" : "#ef4444" }}>
-      {up ? "↑" : "↓"}{Math.abs(delta)}
-    </span>
-  );
-}
-
-// ─── Main Dashboard ─────────────────────────────────────────────────────────
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const { data } = await api.get("/analysis/dashboard-stats");
-        setStats(data);
-      } catch (err) {
-        // Fallback to old endpoint if new one isn't deployed yet
-        try {
-          const [reposRes, historyRes] = await Promise.all([
-            api.get("/repos").catch(() => ({ data: [] })),
-            api.get("/analysis/history").catch(() => ({ data: [] })),
-          ]);
-          const repos = Array.isArray(reposRes.data) ? reposRes.data : [];
-          const analyses = Array.isArray(historyRes.data) ? historyRes.data : [];
-          const totalFindings = analyses.reduce((s, a) => s + (a.findings?.length || 0), 0);
-          const validScores = analyses.filter(a => a.healthScore?.overall != null);
-          const avgHealth = validScores.length
-            ? Math.round(validScores.reduce((s, a) => s + a.healthScore.overall, 0) / validScores.length)
-            : null;
-          const securityBySeverity = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
-          analyses.forEach(a => (a.findings || []).forEach(f => {
-            const sev = f.severity?.toUpperCase();
-            if (sev && securityBySeverity[sev] !== undefined) securityBySeverity[sev]++;
-          }));
-          setStats({
-            totalRepositories: repos.length,
-            totalScans: analyses.length,
-            completedScans: analyses.filter(a => a.status === "COMPLETED").length,
-            totalFilesAnalyzed: 0,
-            totalFunctions: 0,
-            totalComponents: 0,
-            securityBySeverity,
-            avgHealth,
-            largestRepo: null,
-            mostComplexRepo: null,
-            recentScans: analyses.slice(0, 6).map(a => ({
-              id: a.id, repository: a.repository, healthScore: a.healthScore, createdAt: a.createdAt, totalFiles: 0
-            })),
-            healthTrend: validScores.slice(-10).map(a => ({ date: a.createdAt, overall: a.healthScore.overall, repoName: a.repository?.name || "" }))
-          });
-        } catch (e) {
-          console.error("Dashboard fallback error:", e);
+    let active = true;
+    loadDashboardStats()
+      .then((data) => {
+        if (active) setStats(data);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err?.response?.data?.message || "Failed to load dashboard intelligence.");
         }
-      } finally {
-        setLoading(false);
-      }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
-    fetchData();
   }, []);
 
-  const totalFindings = stats ? Object.values(stats.securityBySeverity || {}).reduce((s, v) => s + v, 0) : 0;
-  const trendValues = (stats?.healthTrend || []).map(t => t.overall);
+  const handleRetry = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await loadDashboardStats();
+      setStats(data);
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to load dashboard intelligence.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const totalFindings = useMemo(() => {
+    if (!stats?.securityBySeverity) return 0;
+    return Object.values(stats.securityBySeverity).reduce((s, v) => s + v, 0);
+  }, [stats]);
+
+  // Compute average dimension scores from real completed scans in recentScans
+  const dimensionAverages = useMemo(() => {
+    const scored = (stats?.recentScans || []).filter(
+      (s) =>
+        s.healthScore &&
+        (s.healthScore.maintainability > 0 ||
+          s.healthScore.security > 0 ||
+          s.healthScore.architecture > 0)
+    );
+    const source = scored.length > 0 ? scored : (stats?.recentScans || []).filter((s) => s.healthScore);
+    if (source.length === 0) return null;
+
+    const avg = (key) =>
+      Math.round(
+        source.reduce((sum, s) => sum + (s.healthScore?.[key] ?? 0), 0) / source.length
+      );
+
+    return {
+      overall: stats?.avgHealth ?? avg("overall"),
+      maintainability: avg("maintainability"),
+      security: avg("security"),
+      architecture: avg("architecture"),
+      documentation: avg("documentation"),
+      sampleCount: source.length,
+    };
+  }, [stats]);
+
+  const trendValues = useMemo(
+    () => (stats?.healthTrend || []).map((t) => t.overall),
+    [stats]
+  );
+
+  const recentColumns = [
+    {
+      key: "repository",
+      header: "Repository",
+      render: (scan) => (
+        <div className="min-w-0">
+          <div className="font-medium text-[var(--text-primary)] truncate">
+            {scan.repository?.name || "Unknown"}
+          </div>
+          <div className="text-[11px] font-mono text-[var(--text-tertiary)] truncate">
+            {scan.repository?.fullName || "Manual upload"}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "files",
+      header: "Files",
+      align: "right",
+      render: (scan) => (
+        <span className="font-mono text-xs text-[var(--text-secondary)]">
+          {scan.analyzedFiles ?? scan.totalFiles ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: "date",
+      header: "Scanned",
+      align: "right",
+      render: (scan) => (
+        <span className="font-mono text-xs text-[var(--text-secondary)]">
+          {scan.createdAt
+            ? new Date(scan.createdAt).toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "2-digit",
+              })
+            : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "health",
+      header: "Health",
+      align: "right",
+      render: (scan) => {
+        const score = scan.healthScore?.overall;
+        if (score == null) return <span className="text-[var(--text-tertiary)]">—</span>;
+        return (
+          <div className="inline-flex items-center gap-2 justify-end">
+            <Badge tone={scoreTone(score)} size="sm">
+              {score >= 80 ? "Healthy" : score >= 60 ? "Fair" : "At Risk"}
+            </Badge>
+            <span className="font-mono font-semibold text-[var(--text-primary)] w-7 text-right">
+              {Math.round(score)}
+            </span>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const firstName = user?.name ? `${user.name.split(" ")[0]}'s` : "Repository";
 
   return (
-    <>
-      <DashboardLayout>
-        <div className="space-y-4 page-enter">
-
-          {/* ── Header ── */}
-          <div style={{ padding: "14px 18px", border: "1px solid rgba(255,255,255,0.07)", background: "rgba(255,255,255,0.015)" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-              <div>
-                <div style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.3)", letterSpacing: "0.2em", textTransform: "uppercase", marginBottom: "4px" }}>
-                  REPOLENS V2 // INTELLIGENCE DASHBOARD
-                </div>
-                <h1 style={{ fontFamily: "monospace", fontSize: "15px", fontWeight: "800", color: "#fff", letterSpacing: "0.03em", margin: 0 }}>
-                  {user?.name ? `${user.name.split(" ")[0]}'s` : "Your"} Repository Intelligence
-                </h1>
-              </div>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <button
-                  onClick={() => setIsModalOpen(true)}
-                  style={{ fontFamily: "monospace", fontSize: "10px", fontWeight: "bold", color: "#fff", background: "rgba(139,92,246,0.15)", border: "1px solid rgba(139,92,246,0.35)", padding: "8px 16px", cursor: "pointer", letterSpacing: "0.1em", textTransform: "uppercase", transition: "all 0.15s" }}
-                  onMouseEnter={e => e.currentTarget.style.background = "rgba(139,92,246,0.25)"}
-                  onMouseLeave={e => e.currentTarget.style.background = "rgba(139,92,246,0.15)"}
-                >
-                  + Manual Analysis
-                </button>
-                <Link to="/repositories"
-                  style={{ fontFamily: "monospace", fontSize: "10px", fontWeight: "bold", color: "rgba(255,255,255,0.7)", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", padding: "8px 16px", textDecoration: "none", letterSpacing: "0.1em", textTransform: "uppercase", transition: "all 0.15s" }}
-                  onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.08)"}
-                  onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
-                >
-                  Browse Repos
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* ── GitHub Banner ── */}
-          {!user?.githubId && (
-            <div style={{ padding: "12px 18px", background: "rgba(234,179,8,0.06)", border: "1px solid rgba(234,179,8,0.2)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <span style={{ color: "#eab308", fontSize: "14px" }}>⚠</span>
-                <div>
-                  <div style={{ fontFamily: "monospace", fontSize: "11px", color: "#fff", fontWeight: "bold" }}>Connect GitHub to scan repositories</div>
-                  <div style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.4)" }}>You can still run manual analyses below</div>
-                </div>
-              </div>
-              <a href={`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/auth/github`}
-                style={{ fontFamily: "monospace", fontSize: "9px", fontWeight: "bold", color: "#eab308", background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.3)", padding: "7px 14px", textDecoration: "none", letterSpacing: "0.12em", textTransform: "uppercase" }}>
-                CONNECT GITHUB →
-              </a>
-            </div>
-          )}
-
-          {/* ── Stats Grid (8 metrics) ── */}
-          {loading ? (
-            <SkeletonStats count={4} />
-          ) : (
+    <DashboardLayout>
+      <div className="space-y-5 page-enter">
+        <PageHeader
+          eyebrow="Overview"
+          title={`${firstName} Intelligence Dashboard`}
+          description="Health posture, scan activity, and security distribution across your connected repositories."
+          actions={
             <>
-              <div className="grid grid-cols-2 md:grid-cols-4" style={{ gap: "1px", background: "rgba(255,255,255,0.04)" }}>
-                <StatBlock label="Repositories" value={stats?.totalRepositories ?? 0} sub="connected" icon="📁" />
-                <StatBlock label="Total Scans" value={stats?.totalScans ?? 0} sub={`${stats?.completedScans ?? 0} completed`} icon="⚡" />
-                <StatBlock label="Files Analyzed" value={(stats?.totalFilesAnalyzed ?? 0).toLocaleString()} sub="across all scans" icon="📄" />
-                <StatBlock label="Functions Found" value={(stats?.totalFunctions ?? 0).toLocaleString()} sub={`${stats?.totalComponents ?? 0} components`} icon="ƒ" />
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4" style={{ gap: "1px", background: "rgba(255,255,255,0.04)" }}>
-                <StatBlock label="Avg. Health" value={stats?.avgHealth != null ? `${stats.avgHealth}` : "N/A"}
-                  sub={stats?.avgHealth >= 80 ? "Good shape" : stats?.avgHealth >= 60 ? "Needs attention" : "Review required"}
-                  accent={stats?.avgHealth >= 80 ? "#22c55e" : stats?.avgHealth >= 60 ? "#eab308" : "#ef4444"} icon="♥" />
-                <StatBlock label="Security Issues" value={totalFindings}
-                  sub={`${stats?.securityBySeverity?.CRITICAL ?? 0} critical, ${stats?.securityBySeverity?.HIGH ?? 0} high`}
-                  accent={totalFindings === 0 ? "#22c55e" : stats?.securityBySeverity?.CRITICAL > 0 ? "#ef4444" : "#eab308"} icon="🔒" />
-                <StatBlock label="Largest Repo"
-                  value={stats?.largestRepo?.repoName ?? "N/A"}
-                  sub={stats?.largestRepo ? `${stats.largestRepo.totalFiles} files` : "no data"} icon="🏗" />
-                <StatBlock label="Most Complex"
-                  value={stats?.mostComplexRepo?.repoName ?? "N/A"}
-                  sub={stats?.mostComplexRepo ? `health ${stats.mostComplexRepo.health}` : "no data"}
-                  accent={stats?.mostComplexRepo?.health < 60 ? "#ef4444" : "#eab308"} icon="⚙" />
-              </div>
+              <Button variant="outline" size="md" onClick={() => navigate("/repositories")}>
+                Browse Repositories
+              </Button>
+              <Button variant="primary" size="md" onClick={() => setIsModalOpen(true)}>
+                + Manual Analysis
+              </Button>
             </>
-          )}
+          }
+        />
 
-          {/* ── Main Content Grid ── */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr_300px]" style={{ gap: "12px" }}>
-
-            {/* ── Recent Scans Table ── */}
-            <div className="lg:col-span-2" style={{ padding: "16px", border: "1px solid rgba(255,255,255,0.07)", background: "rgba(255,255,255,0.015)" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "14px" }}>
-                <h2 style={{ fontFamily: "monospace", fontSize: "10px", color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.18em", margin: 0 }}>
-                  Recently Scanned
-                </h2>
-                <Link to="/analysis" style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.3)", textTransform: "uppercase", letterSpacing: "0.15em", textDecoration: "none" }}>
-                  View All →
-                </Link>
-              </div>
-
-              {loading ? <SkeletonTable rows={5} /> : (stats?.recentScans?.length > 0 ? (
-                <div className="overflow-x-auto">
-                <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: "480px" }}>
-                  <thead>
-                    <tr>
-                      <th style={{ textAlign: "left" }}>Repository</th>
-                      <th style={{ textAlign: "left" }}>Files</th>
-                      <th style={{ textAlign: "left" }}>Date</th>
-                      <th style={{ textAlign: "right" }}>Health</th>
-                      <th style={{ textAlign: "right" }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stats.recentScans.map((scan) => {
-                      const score = scan.healthScore?.overall;
-                      const scoreColor = score >= 80 ? "#22c55e" : score >= 60 ? "#eab308" : "#ef4444";
-                      return (
-                        <tr key={scan.id}
-                          style={{ cursor: "pointer" }}
-                          onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.02)"}
-                          onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-                          <td>
-                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                              <span style={{ color: "rgba(255,255,255,0.15)", fontSize: "10px" }}>&lt;/&gt;</span>
-                              <Link to={`/repositories/${scan.repository?.fullName || ''}`}
-                                style={{ fontFamily: "monospace", fontSize: "11px", color: "rgba(255,255,255,0.8)", textDecoration: "none", fontWeight: "bold" }}>
-                                {scan.repository?.name || "Unknown"}
-                              </Link>
-                            </div>
-                            <div style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.25)", marginTop: "2px", paddingLeft: "24px" }}>
-                              {scan.repository?.fullName}
-                            </div>
-                          </td>
-                          <td>
-                            <span style={{ fontFamily: "monospace", fontSize: "10px", color: "rgba(255,255,255,0.5)" }}>
-                              {scan.analyzedFiles ?? scan.totalFiles ?? 0}
-                            </span>
-                          </td>
-                          <td>
-                            <span style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.3)" }}>
-                              {scan.createdAt ? new Date(scan.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" }) : "—"}
-                            </span>
-                          </td>
-                          <td style={{ textAlign: "right" }}>
-                            {score != null ? (
-                              <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
-                                <ScorePill score={score} />
-                                <span style={{ fontFamily: "monospace", fontSize: "14px", fontWeight: "800", color: scoreColor }}>{score}</span>
-                              </div>
-                            ) : <span style={{ color: "rgba(255,255,255,0.2)" }}>—</span>}
-                          </td>
-                          <td style={{ textAlign: "right" }}>
-                            <Link to={`/scan/${scan.id}`}
-                              style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(139,92,246,0.8)", textDecoration: "none", letterSpacing: "0.1em" }}>
-                              VIEW →
-                            </Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+        {/* GitHub Connection Prompt */}
+        {!user?.githubId && (
+          <div className="px-4 py-3 rounded-[var(--radius-lg)] border border-[var(--warning-border)] bg-[var(--warning-bg)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5">
+              <svg
+                className="w-4 h-4 text-[var(--warning)] shrink-0 mt-0.5 sm:mt-0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+              </svg>
+              <div>
+                <div className="text-[13px] font-medium text-[var(--text-primary)]">
+                  Connect GitHub to scan repositories
                 </div>
-              ) : (
-                <div style={{ padding: "40px 0", textAlign: "center" }}>
-                  <div style={{ fontSize: "32px", marginBottom: "12px", opacity: 0.15 }}>📊</div>
-                  <p style={{ fontFamily: "monospace", fontSize: "11px", color: "rgba(255,255,255,0.25)", marginBottom: "16px" }}>No scans yet</p>
-                  <Link to="/repositories"
-                    style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.5)", textDecoration: "none", border: "1px solid rgba(255,255,255,0.1)", padding: "8px 16px", letterSpacing: "0.15em", textTransform: "uppercase" }}>
-                    Browse Repositories →
-                  </Link>
-                </div>
-              ))}
-            </div>
-
-            {/* ── Right Column ── */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-
-              {/* Security Overview */}
-              <div style={{ padding: "16px", border: "1px solid rgba(255,255,255,0.07)", background: "rgba(255,255,255,0.015)" }}>
-                <h2 style={{ fontFamily: "monospace", fontSize: "10px", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.18em", margin: "0 0 14px" }}>
-                  Security Overview
-                </h2>
-                {loading ? <SkeletonCard lines={4} /> : (
-                  <div style={{ display: "flex", alignItems: "flex-start", gap: "16px" }}>
-                    <SeverityDonut data={stats?.securityBySeverity || { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 }} size={72} />
-                    <div style={{ flex: 1 }}>
-                      <SeverityBars data={stats?.securityBySeverity || { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 }} />
-                    </div>
-                  </div>
-                )}
-                {!loading && totalFindings > 0 && (
-                  <Link to="/analysis"
-                    style={{ display: "block", marginTop: "12px", fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.3)", textDecoration: "none", textTransform: "uppercase", letterSpacing: "0.12em" }}>
-                    Review findings →
-                  </Link>
-                )}
-              </div>
-
-              {/* Health Trend */}
-              <div style={{ padding: "16px", border: "1px solid rgba(255,255,255,0.07)", background: "rgba(255,255,255,0.015)" }}>
-                <h2 style={{ fontFamily: "monospace", fontSize: "10px", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.18em", margin: "0 0 14px" }}>
-                  Health Trend
-                </h2>
-                {loading ? <SkeletonCard lines={1} /> : trendValues.length > 1 ? (
-                  <div>
-                    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: "8px" }}>
-                      <span style={{ fontFamily: "monospace", fontSize: "20px", fontWeight: "800", color: trendValues[trendValues.length - 1] >= 80 ? "#22c55e" : trendValues[trendValues.length - 1] >= 60 ? "#eab308" : "#ef4444" }}>
-                        {trendValues[trendValues.length - 1]}
-                      </span>
-                      <ScoreDelta current={trendValues[trendValues.length - 1]} previous={trendValues[trendValues.length - 2]} />
-                    </div>
-                    <SparkLine
-                      data={trendValues}
-                      height={48}
-                      color={trendValues[trendValues.length - 1] >= 80 ? "#22c55e" : trendValues[trendValues.length - 1] >= 60 ? "#eab308" : "#ef4444"}
-                      showDots
-                    />
-                    <div style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.2)", marginTop: "6px" }}>
-                      Last {trendValues.length} scans
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ fontFamily: "monospace", fontSize: "10px", color: "rgba(255,255,255,0.2)", textAlign: "center", padding: "20px 0" }}>
-                    Run 2+ scans to see trends
-                  </div>
-                )}
-              </div>
-
-              {/* Quick Actions */}
-              <div style={{ padding: "16px", border: "1px solid rgba(255,255,255,0.07)", background: "rgba(255,255,255,0.015)" }}>
-                <h2 style={{ fontFamily: "monospace", fontSize: "10px", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.18em", margin: "0 0 12px" }}>
-                  Quick Actions
-                </h2>
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  {[
-                    { label: "Manual Analysis", sub: "Paste code or upload a file", to: null, onClick: () => setIsModalOpen(true), icon: "📝" },
-                    { label: "Browse Repositories", sub: "Scan a GitHub repo", to: "/repositories", icon: "📁" },
-                    { label: "Analysis History", sub: "View all past scans", to: "/analysis", icon: "🕐" },
-                    { label: "Compare Scans", sub: "Side-by-side diff", to: "/compare", icon: "⚖" },
-                  ].map((a, i) => {
-                    const inner = (
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", cursor: "pointer", width: "100%", textAlign: "left", transition: "background 0.15s" }}
-                        onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"}
-                        onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.02)"}>
-                        <span style={{ fontSize: "14px", flexShrink: 0 }}>{a.icon}</span>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontFamily: "monospace", fontSize: "10px", color: "rgba(255,255,255,0.8)", fontWeight: "bold" }}>{a.label}</div>
-                          <div style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.3)" }}>{a.sub}</div>
-                        </div>
-                        <span style={{ color: "rgba(255,255,255,0.2)", fontSize: "10px" }}>→</span>
-                      </div>
-                    );
-                    if (a.onClick) return <button key={i} onClick={a.onClick} style={{ background: "none", border: "none", padding: 0, width: "100%" }}>{inner}</button>;
-                    return <Link key={i} to={a.to} style={{ textDecoration: "none" }}>{inner}</Link>;
-                  })}
+                <div className="text-xs text-[var(--text-secondary)]">
+                  Link your GitHub account for full repository scans, or run manual file analysis anytime.
                 </div>
               </div>
             </div>
+            <a
+              href={`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/auth/github`}
+              style={{ textDecoration: "none" }}
+              className="shrink-0"
+            >
+              <Button variant="secondary" size="sm">
+                Connect GitHub
+              </Button>
+            </a>
           </div>
+        )}
 
-        </div>
-      </DashboardLayout>
+        {error ? (
+          <ErrorState
+            title="Unable to load intelligence overview"
+            message={error}
+            onRetry={handleRetry}
+          />
+        ) : (
+          <>
+            {/* Top KPI Summary Row */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <StatCard
+                label="Repositories"
+                value={stats?.totalRepositories ?? 0}
+                sublabel="Connected codebases"
+                loading={loading}
+              />
+              <StatCard
+                label="Scans Completed"
+                value={stats?.completedScans ?? 0}
+                sublabel={`${stats?.totalScans ?? 0} total · ${(stats?.totalFilesAnalyzed ?? 0).toLocaleString()} files`}
+                loading={loading}
+              />
+              <StatCard
+                label="Average Health"
+                value={stats?.avgHealth != null ? `${stats.avgHealth}/100` : "—"}
+                sublabel={
+                  stats?.avgHealth == null
+                    ? "No completed scans"
+                    : stats.avgHealth >= 80
+                    ? "Healthy posture"
+                    : stats.avgHealth >= 60
+                    ? "Fair — monitor debt"
+                    : "Review recommended"
+                }
+                tone={scoreTone(stats?.avgHealth)}
+                loading={loading}
+              />
+              <StatCard
+                label="Security Findings"
+                value={totalFindings}
+                sublabel={`${stats?.securityBySeverity?.CRITICAL ?? 0} critical · ${stats?.securityBySeverity?.HIGH ?? 0} high`}
+                tone={
+                  totalFindings === 0
+                    ? "success"
+                    : (stats?.securityBySeverity?.CRITICAL ?? 0) > 0
+                    ? "danger"
+                    : "warning"
+                }
+                loading={loading}
+              />
+            </div>
+
+            {/* Health Breakdown + Security & Trends */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* Weighted Health Breakdown (35/35/20/10) */}
+              <Card padding="md" className="lg:col-span-7 flex flex-col justify-between">
+                <CardHeader
+                  title="Repository Health Breakdown"
+                  description={
+                    dimensionAverages
+                      ? `Weighted composite across ${dimensionAverages.sampleCount} recent scan${
+                          dimensionAverages.sampleCount === 1 ? "" : "s"
+                        }`
+                      : "Weighted health model: 35% Maintainability · 35% Security · 20% Architecture · 10% Documentation"
+                  }
+                  action={
+                    stats?.recentScans?.[0] && (
+                      <Link
+                        to={`/scan/${stats.recentScans[0].id}?tab=health`}
+                        className="text-xs font-medium text-[var(--accent)] hover:underline"
+                        style={{ textDecoration: "none" }}
+                      >
+                        Latest breakdown →
+                      </Link>
+                    )
+                  }
+                />
+
+                {loading ? (
+                  <SkeletonCard lines={4} />
+                ) : !dimensionAverages ? (
+                  <EmptyState
+                    title="No health scores yet"
+                    description="Run your first repository scan to compute weighted maintainability, security, architecture, and documentation scores."
+                    action={
+                      <Button size="sm" variant="primary" onClick={() => navigate("/repositories")}>
+                        Scan a Repository
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="flex flex-col sm:flex-row items-center gap-6 pt-1">
+                    <div className="flex flex-col items-center gap-1.5 shrink-0">
+                      <HealthRing score={dimensionAverages.overall} size={104} />
+                      <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                        Overall Health
+                      </span>
+                    </div>
+
+                    <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {HEALTH_DIMENSIONS.map((dim) => {
+                        const val = dimensionAverages[dim.key];
+                        return (
+                          <div
+                            key={dim.key}
+                            className="p-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-2)]"
+                          >
+                            <div className="flex items-center justify-between text-xs mb-1.5">
+                              <span className="font-medium text-[var(--text-primary)]">
+                                {dim.label}
+                              </span>
+                              <span className="font-mono text-[11px] text-[var(--text-tertiary)]">
+                                {dim.weight}%
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex-1 h-1.5 rounded-full bg-[var(--bg-muted)] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all duration-500"
+                                  style={{ width: `${val}%`, background: dim.color }}
+                                />
+                              </div>
+                              <span
+                                className="font-mono text-sm font-semibold w-8 text-right"
+                                style={{ color: scoreColor(val) }}
+                              >
+                                {val}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </Card>
+
+              {/* Security Severity Distribution */}
+              <Card padding="md" className="lg:col-span-5 flex flex-col justify-between">
+                <CardHeader
+                  title="Security Severity Distribution"
+                  description="Aggregated findings across scanned repositories"
+                  action={
+                    <Link
+                      to="/security"
+                      className="text-xs font-medium text-[var(--accent)] hover:underline"
+                      style={{ textDecoration: "none" }}
+                    >
+                      Inspect →
+                    </Link>
+                  }
+                />
+
+                {loading ? (
+                  <SkeletonCard lines={3} />
+                ) : (
+                  <div className="flex items-center gap-5 py-2">
+                    <SeverityDonut
+                      data={
+                        stats?.securityBySeverity || {
+                          CRITICAL: 0,
+                          HIGH: 0,
+                          MEDIUM: 0,
+                          LOW: 0,
+                        }
+                      }
+                      size={88}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <SeverityBars
+                        data={
+                          stats?.securityBySeverity || {
+                            CRITICAL: 0,
+                            HIGH: 0,
+                            MEDIUM: 0,
+                            LOW: 0,
+                          }
+                        }
+                      />
+                    </div>
+                  </div>
+                )}
+              </Card>
+            </div>
+
+            {/* Recently Scanned Repositories + Health Trend & Activity + Quick Actions */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* Recently Scanned Repositories */}
+              <div className="lg:col-span-8 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)] m-0">
+                    Recently Scanned Repositories
+                  </h2>
+                  <Link
+                    to="/analysis"
+                    className="text-xs font-medium text-[var(--accent)] hover:underline"
+                    style={{ textDecoration: "none" }}
+                  >
+                    View all scans →
+                  </Link>
+                </div>
+
+                <DataTable
+                  columns={recentColumns}
+                  data={stats?.recentScans || []}
+                  loading={loading}
+                  minWidth="460px"
+                  onRowClick={(scan) => navigate(`/scan/${scan.id}`)}
+                  emptyState={
+                    <EmptyState
+                      title="No repository scans yet"
+                      description="Select a connected GitHub repository or paste code manually to run your first scan."
+                      action={
+                        <div className="flex items-center gap-2">
+                          <Button size="sm" variant="primary" onClick={() => setIsModalOpen(true)}>
+                            Manual Analysis
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => navigate("/repositories")}>
+                            Browse Repos
+                          </Button>
+                        </div>
+                      }
+                    />
+                  }
+                />
+              </div>
+
+              {/* Right Column: Health Trend, Recent Scan Activity & Quick Actions */}
+              <div className="lg:col-span-4 flex flex-col gap-4">
+                {/* Health Trend */}
+                <Card padding="md">
+                  <CardHeader
+                    title="Repository Health Trend"
+                    description={
+                      trendValues.length > 1
+                        ? `Last ${trendValues.length} completed scans`
+                        : "Score trajectory"
+                    }
+                  />
+                  {loading ? (
+                    <SkeletonCard lines={2} />
+                  ) : trendValues.length > 1 ? (
+                    <div className="space-y-2.5">
+                      <div className="flex items-baseline justify-between">
+                        <span
+                          className="font-mono text-2xl font-bold"
+                          style={{ color: scoreColor(trendValues[trendValues.length - 1]) }}
+                        >
+                          {Math.round(trendValues[trendValues.length - 1])}
+                        </span>
+                        {(() => {
+                          const cur = trendValues[trendValues.length - 1];
+                          const prev = trendValues[trendValues.length - 2];
+                          const d = Math.round(cur - prev);
+                          return (
+                            <Badge tone={d > 0 ? "success" : d < 0 ? "danger" : "neutral"} mono size="sm">
+                              {d > 0 ? `+${d}` : d === 0 ? "0" : d} vs prev
+                            </Badge>
+                          );
+                        })()}
+                      </div>
+                      <SparkLine
+                        data={trendValues}
+                        height={54}
+                        color={scoreColor(trendValues[trendValues.length - 1])}
+                        showDots
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[var(--text-tertiary)] m-0 py-3">
+                      Complete at least 2 scans to visualize health trends over time.
+                    </p>
+                  )}
+                </Card>
+
+                {/* Recent Scan Activity */}
+                <Card padding="md">
+                  <CardHeader title="Recent Scan Activity" />
+                  {loading ? (
+                    <SkeletonCard lines={3} />
+                  ) : (stats?.healthTrend || []).length > 0 ? (
+                    <div className="flex flex-col divide-y divide-[var(--border-subtle)]">
+                      {[...(stats.healthTrend || [])]
+                        .reverse()
+                        .slice(0, 4)
+                        .map((item, idx) => (
+                          <div
+                            key={`${item.repoName}-${idx}`}
+                            className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+                                {item.repoName}
+                              </div>
+                              <div className="text-[11px] font-mono text-[var(--text-tertiary)]">
+                                {item.date
+                                  ? new Date(item.date).toLocaleDateString("en-GB", {
+                                      day: "2-digit",
+                                      month: "short",
+                                    })
+                                  : "—"}
+                              </div>
+                            </div>
+                            <Badge tone={scoreTone(item.overall)} mono size="sm">
+                              {Math.round(item.overall)}
+                            </Badge>
+                          </div>
+                        ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[var(--text-tertiary)] m-0">
+                      No recent scan activity.
+                    </p>
+                  )}
+                </Card>
+
+                {/* Quick Actions */}
+                <Card padding="md">
+                  <CardHeader title="Quick Actions" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="justify-start"
+                      onClick={() => setIsModalOpen(true)}
+                    >
+                      Manual Scan
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="justify-start"
+                      onClick={() => navigate("/repositories")}
+                    >
+                      Scan Repo
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="justify-start"
+                      onClick={() => navigate("/explorer")}
+                    >
+                      Code Explorer
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="justify-start"
+                      onClick={() => navigate("/compare")}
+                    >
+                      Compare Scans
+                    </Button>
+                  </div>
+                </Card>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
       <ManualAnalysisModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
-    </>
+    </DashboardLayout>
   );
 }

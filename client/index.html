@@ -2,9 +2,33 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./src//assets/RepoLensLogo.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RepoLens</title>
+    <title>RepoLens — Code Intelligence</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("repolens-theme");
+          var pref = stored === "light" || stored === "dark" || stored === "system" ? stored : "dark";
+          var resolved =
+            pref === "system"
+              ? window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light"
+              : pref;
+          var root = document.documentElement;
+          root.setAttribute("data-theme", resolved);
+          root.setAttribute("data-theme-preference", pref);
+          root.classList.toggle("dark", resolved === "dark");
+          root.classList.toggle("light", resolved === "light");
+          root.style.colorScheme = resolved;
+          var density = localStorage.getItem("repolens-density");
+          if (density === "compact" || density === "balanced") {
+            root.setAttribute("data-density", density);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

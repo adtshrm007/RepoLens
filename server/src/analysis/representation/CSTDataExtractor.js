@@ -160,7 +160,7 @@ export class CSTDataExtractor {
 
     for (const line of lines) {
       const trimmed = line.trim();
-      if (trimmed === '') {
+      if (trimmed === '') { 
         blankLines++;
       } else if (inBlockComment) {
         commentLines++;

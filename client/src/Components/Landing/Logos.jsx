@@ -1,5 +1,3 @@
-import React from 'react';
-
 export default function Logos() {
   return (
     <section className="w-full py-12 border-y border-white/5 overflow-hidden flex items-center bg-black/20">

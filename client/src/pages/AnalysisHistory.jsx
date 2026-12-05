@@ -1,77 +1,112 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../Components/common/DashboardLayout.jsx";
 import api from "../services/api.js";
 import SparkLine from "../Components/ui/SparkLine.jsx";
-import { SkeletonTable } from "../Components/ui/Skeleton.jsx";
+import {
+  PageHeader,
+  DataTable,
+  Badge,
+  Button,
+  SearchInput,
+  FilterBar,
+  EmptyState,
+  ErrorState,
+} from "../Components/ui/index.js";
 
-function ScoreBadge({ score }) {
-  if (score == null) return <span style={{ color: 'rgba(255,255,255,0.2)', fontFamily: 'monospace', fontSize: '12px' }}>—</span>;
-  const color = score >= 80 ? '#22c55e' : score >= 60 ? '#eab308' : '#ef4444';
-  return <span style={{ fontFamily: 'monospace', fontSize: '16px', fontWeight: '800', color }}>{Math.round(score)}</span>;
+function scoreColor(score) {
+  if (score == null) return "var(--text-tertiary)";
+  if (score >= 80) return "var(--success)";
+  if (score >= 60) return "var(--warning)";
+  return "var(--danger)";
 }
 
 function DeltaBadge({ current, previous }) {
   if (previous == null || current == null) return null;
   const delta = Math.round(current - previous);
-  if (delta === 0) return <span style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.3)' }}>±0</span>;
+  if (delta === 0) {
+    return (
+      <Badge tone="neutral" mono size="sm">
+        ±0
+      </Badge>
+    );
+  }
   const up = delta > 0;
   return (
-    <span style={{ fontFamily: 'monospace', fontSize: '9px', fontWeight: 'bold', color: up ? '#22c55e' : '#ef4444', background: up ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)', border: `1px solid ${up ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}`, padding: '2px 5px' }}>
-      {up ? '↑' : '↓'}{Math.abs(delta)}
-    </span>
+    <Badge tone={up ? "success" : "danger"} mono size="sm">
+      {up ? "↑" : "↓"}
+      {Math.abs(delta)}
+    </Badge>
   );
 }
 
 export default function AnalysisHistory() {
   const [analyses, setAnalyses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
+  const [search, setSearch] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchHistory = async () => {
-      try {
-        const { data } = await api.get("/analysis/history");
-        setAnalyses(data || []);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
+    let active = true;
+    api
+      .get("/analysis/history")
+      .then(({ data }) => {
+        if (active) setAnalyses(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (active) setError(err?.response?.data?.message || "Failed to load scan history.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
-    fetchHistory();
   }, []);
 
-  // Build per-repo score history for deltas
-  const repoHistory = {};
-  analyses.forEach(a => {
-    const key = a.repository?.id || a.repository?.fullName || 'unknown';
-    if (!repoHistory[key]) repoHistory[key] = [];
-    repoHistory[key].push(a);
-  });
+  const handleRetry = useCallback(() => {
+    setLoading(true);
+    setError("");
+    api
+      .get("/analysis/history")
+      .then(({ data }) => setAnalyses(Array.isArray(data) ? data : []))
+      .catch((err) => setError(err?.response?.data?.message || "Failed to load scan history."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const repoHistory = useMemo(() => {
+    const map = {};
+    analyses.forEach((a) => {
+      const key = a.repository?.id || a.repository?.fullName || "unknown";
+      if (!map[key]) map[key] = [];
+      map[key].push(a);
+    });
+    return map;
+  }, [analyses]);
 
   const getScoreHistory = (a) => {
-    const key = a.repository?.id || a.repository?.fullName || 'unknown';
+    const key = a.repository?.id || a.repository?.fullName || "unknown";
     return repoHistory[key] || [];
   };
 
   const getPrevScore = (a) => {
     const hist = getScoreHistory(a);
-    const idx = hist.findIndex(h => h.id === a.id);
-    if (idx < hist.length - 1) {
-      const prev = hist[idx + 1];
-      return prev?.healthScore?.overall ?? null;
+    const idx = hist.findIndex((h) => h.id === a.id);
+    if (idx >= 0 && idx < hist.length - 1) {
+      return hist[idx + 1]?.healthScore?.overall ?? null;
     }
     return null;
   };
 
-  const toggleSelect = (id) => {
-    if (selectedIds.includes(id)) {
-      setSelectedIds(s => s.filter(x => x !== id));
-    } else if (selectedIds.length < 2) {
-      setSelectedIds(s => [...s, id]);
-    }
+  const toggleSelect = (e, id) => {
+    e.stopPropagation();
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      if (prev.length < 2) return [...prev, id];
+      return prev;
+    });
   };
 
   const handleCompare = () => {
@@ -80,159 +115,249 @@ export default function AnalysisHistory() {
     }
   };
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return analyses;
+    return analyses.filter(
+      (a) =>
+        a.repository?.name?.toLowerCase().includes(q) ||
+        a.repository?.fullName?.toLowerCase().includes(q) ||
+        a.id?.toLowerCase().includes(q)
+    );
+  }, [analyses, search]);
+
+  const columns = [
+    {
+      key: "cmp",
+      header: "Cmp",
+      width: "52px",
+      align: "center",
+      render: (analysis) => {
+        const isSelected = selectedIds.includes(analysis.id);
+        return (
+          <button
+            type="button"
+            aria-label={`Select scan ${analysis.id.substring(0, 8)} for comparison`}
+            onClick={(e) => toggleSelect(e, analysis.id)}
+            className={`w-4 h-4 rounded-[var(--radius-xs)] border inline-flex items-center justify-center text-[10px] cursor-pointer transition-colors ${
+              isSelected
+                ? "bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]"
+                : "border-[var(--border-strong)] bg-[var(--surface-1)] hover:border-[var(--accent)]"
+            }`}
+          >
+            {isSelected ? "✓" : ""}
+          </button>
+        );
+      },
+    },
+    {
+      key: "date",
+      header: "Scan ID / Date",
+      render: (analysis) => (
+        <div>
+          <div className="font-mono text-[11px] text-[var(--text-tertiary)]">
+            {analysis.id?.substring(0, 8)}
+          </div>
+          <div className="font-mono text-xs text-[var(--text-primary)]">
+            {analysis.createdAt
+              ? new Date(analysis.createdAt).toLocaleString("en-GB", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "2-digit",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "—"}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "repository",
+      header: "Repository",
+      render: (analysis) => (
+        <div className="min-w-0">
+          <div className="font-medium text-[var(--text-primary)] truncate">
+            {analysis.repository?.name || "Unknown"}
+          </div>
+          <div className="font-mono text-[11px] text-[var(--text-tertiary)] truncate">
+            {analysis.repository?.fullName || "Manual upload"}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (analysis) => (
+        <Badge
+          tone={
+            analysis.status === "COMPLETED"
+              ? "success"
+              : analysis.status === "FAILED"
+              ? "danger"
+              : "warning"
+          }
+          dot
+          size="sm"
+        >
+          {analysis.status}
+        </Badge>
+      ),
+    },
+    {
+      key: "security",
+      header: "Findings",
+      align: "center",
+      render: (analysis) => {
+        const secTotal = analysis.findings?.length || 0;
+        const critical =
+          analysis.findings?.filter((f) => f.severity?.toUpperCase() === "CRITICAL").length || 0;
+        if (secTotal === 0) return <span className="text-[var(--text-tertiary)]">—</span>;
+        return (
+          <div className="inline-flex items-center gap-1.5">
+            <span className="font-mono text-xs text-[var(--text-primary)]">{secTotal}</span>
+            {critical > 0 && (
+              <Badge tone="danger" mono size="sm">
+                {critical} crit
+              </Badge>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: "trend",
+      header: "Trend",
+      align: "center",
+      render: (analysis) => {
+        const score = analysis.healthScore?.overall;
+        const hist = getScoreHistory(analysis);
+        const histIdx = hist.findIndex((h) => h.id === analysis.id);
+        const trendData = hist
+          .slice(histIdx)
+          .reverse()
+          .map((h) => h.healthScore?.overall || 0)
+          .filter(Boolean);
+        if (trendData.length <= 1) return <span className="text-[var(--text-tertiary)]">—</span>;
+        return (
+          <div className="flex justify-center">
+            <SparkLine data={trendData} width={64} height={24} color={scoreColor(score)} />
+          </div>
+        );
+      },
+    },
+    {
+      key: "score",
+      header: "Health Score",
+      align: "right",
+      render: (analysis) => {
+        const score = analysis.healthScore?.overall;
+        const prevScore = getPrevScore(analysis);
+        return (
+          <div className="inline-flex items-center gap-2 justify-end">
+            <DeltaBadge current={score} previous={prevScore} />
+            <span className="font-mono text-sm font-bold" style={{ color: scoreColor(score) }}>
+              {score != null ? Math.round(score) : "—"}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (analysis) => (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/scan/${analysis.id}`);
+          }}
+        >
+          View →
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <DashboardLayout>
       <div className="space-y-4 page-enter">
-        {/* ── Header ── */}
-        <div style={{ padding: '14px 18px', border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-          <div>
-            <div style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.3)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '4px' }}>REPOLENS V2 // ANALYSIS LOG</div>
-            <h1 style={{ fontFamily: 'monospace', fontSize: '14px', fontWeight: '800', color: '#fff', margin: 0 }}>Analysis History</h1>
-            <p style={{ fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.35)', margin: '2px 0 0' }}>Historical record of all repository scans · Select 2 to compare</p>
-          </div>
-          {selectedIds.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.4)' }}>{selectedIds.length}/2 selected</span>
-              <button onClick={handleCompare} disabled={selectedIds.length < 2}
-                style={{ fontFamily: 'monospace', fontSize: '10px', color: selectedIds.length === 2 ? '#fff' : 'rgba(255,255,255,0.3)', background: selectedIds.length === 2 ? 'rgba(139,92,246,0.15)' : 'rgba(255,255,255,0.03)', border: `1px solid ${selectedIds.length === 2 ? 'rgba(139,92,246,0.4)' : 'rgba(255,255,255,0.08)'}`, padding: '8px 16px', cursor: selectedIds.length === 2 ? 'pointer' : 'not-allowed', letterSpacing: '0.1em', textTransform: 'uppercase', transition: 'all 0.15s' }}>
-                ⚖ Compare →
-              </button>
-              <button onClick={() => setSelectedIds([])}
-                style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.4)', background: 'none', border: '1px solid rgba(255,255,255,0.08)', padding: '8px 10px', cursor: 'pointer' }}>
-                Clear
-              </button>
-            </div>
-          )}
-        </div>
+        <PageHeader
+          eyebrow="Scans"
+          title="Analysis History"
+          description="Historical log of all repository and manual scans. Select any two scans to compare side-by-side."
+          actions={
+            selectedIds.length > 0 ? (
+              <div className="flex items-center gap-2">
+                <Badge tone="accent" mono size="sm">
+                  {selectedIds.length}/2 selected
+                </Badge>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={selectedIds.length < 2}
+                  onClick={handleCompare}
+                >
+                  Compare Selected
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>
+                  Clear
+                </Button>
+              </div>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => navigate("/repositories")}>
+                New Scan
+              </Button>
+            )
+          }
+        />
 
-        {/* ── Table ── */}
-        <div style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)', minHeight: '480px' }}>
-          {loading ? (
-            <div style={{ padding: '16px' }}>
-              <SkeletonTable rows={6} />
-            </div>
-          ) : analyses.length === 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '400px', gap: '16px' }}>
-              <div style={{ fontSize: '40px', opacity: 0.1 }}>📋</div>
-              <p style={{ fontFamily: 'monospace', fontSize: '11px', color: 'rgba(255,255,255,0.25)', letterSpacing: '0.15em', textTransform: 'uppercase' }}>No analyses in log</p>
-              <Link to="/repositories" style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.5)', textDecoration: 'none', border: '1px solid rgba(255,255,255,0.12)', padding: '8px 16px', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-                Browse Repositories →
-              </Link>
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table className="data-table" style={{ width: '100%', minWidth: '700px', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'center', width: '40px' }}>Cmp</th>
-                    <th style={{ textAlign: 'left' }}>Job ID / Date</th>
-                    <th style={{ textAlign: 'left' }}>Repository</th>
-                    <th style={{ textAlign: 'left' }}>Status</th>
-                    <th style={{ textAlign: 'center' }}>Security</th>
-                    <th style={{ textAlign: 'center' }}>Trend</th>
-                    <th style={{ textAlign: 'right' }}>Health Score</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {analyses.map((analysis) => {
-                    const score = analysis.healthScore?.overall;
-                    const prevScore = getPrevScore(analysis);
-                    const hist = getScoreHistory(analysis);
-                    const histIdx = hist.findIndex(h => h.id === analysis.id);
-                    const trendData = hist.slice(histIdx).reverse().map(h => h.healthScore?.overall || 0).filter(Boolean);
+        {error ? (
+          <ErrorState message={error} onRetry={handleRetry} />
+        ) : (
+          <>
+            <FilterBar
+              left={
+                <SearchInput
+                  size="sm"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onClear={() => setSearch("")}
+                  placeholder="Filter scans by repository or ID..."
+                  className="w-full sm:w-72"
+                />
+              }
+              right={
+                <span className="font-mono text-xs text-[var(--text-tertiary)]">
+                  {filtered.length} {filtered.length === 1 ? "scan" : "scans"}
+                </span>
+              }
+            />
 
-                    const critical = analysis.findings?.filter(f => f.severity?.toLowerCase() === 'critical')?.length || 0;
-                    const secTotal = analysis.findings?.length || 0;
-                    const isSelected = selectedIds.includes(analysis.id);
-
-                    return (
-                      <tr key={analysis.id}
-                        style={{ background: isSelected ? 'rgba(139,92,246,0.06)' : 'transparent', transition: 'background 0.15s' }}
-                        onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'rgba(255,255,255,0.02)'; }}
-                        onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = 'transparent'; }}>
-
-                        {/* Compare checkbox */}
-                        <td style={{ textAlign: 'center', paddingLeft: '16px' }}>
-                          <button onClick={() => toggleSelect(analysis.id)}
-                            style={{ width: '16px', height: '16px', border: `1px solid ${isSelected ? 'rgba(139,92,246,0.6)' : 'rgba(255,255,255,0.15)'}`, background: isSelected ? 'rgba(139,92,246,0.3)' : 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a78bfa', fontSize: '10px' }}>
-                            {isSelected ? '✓' : ''}
-                          </button>
-                        </td>
-
-                        <td>
-                          <div style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.25)', letterSpacing: '0.12em', marginBottom: '2px' }}>{analysis.id?.substring(0, 8)}</div>
-                          <div style={{ fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.55)' }}>
-                            {analysis.createdAt ? new Date(analysis.createdAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}
-                          </div>
-                        </td>
-
-                        <td>
-                          <Link to={`/scan/${analysis.id}`} style={{ fontFamily: 'monospace', fontSize: '11px', color: 'rgba(255,255,255,0.8)', textDecoration: 'none', fontWeight: 'bold' }}>
-                            {analysis.repository?.name || 'Unknown'}
-                          </Link>
-                          <div style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(255,255,255,0.3)', marginTop: '1px' }}>{analysis.repository?.fullName}</div>
-                        </td>
-
-                        <td>
-                          <span style={{
-                            fontFamily: 'monospace', fontSize: '8px', padding: '2px 7px', textTransform: 'uppercase', letterSpacing: '0.12em',
-                            border: `1px solid ${analysis.status === 'COMPLETED' ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.1)'}`,
-                            background: analysis.status === 'COMPLETED' ? 'rgba(34,197,94,0.06)' : 'rgba(255,255,255,0.02)',
-                            color: analysis.status === 'COMPLETED' ? '#22c55e' : 'rgba(255,255,255,0.4)'
-                          }}>
-                            {analysis.status}
-                          </span>
-                        </td>
-
-                        <td style={{ textAlign: 'center' }}>
-                          {secTotal > 0 ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
-                              <span style={{ fontFamily: 'monospace', fontSize: '10px', color: 'rgba(255,255,255,0.6)' }}>{secTotal}</span>
-                              {critical > 0 && (
-                                <span style={{ fontFamily: 'monospace', fontSize: '8px', color: '#ef4444', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', padding: '1px 5px' }}>
-                                  {critical} crit
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span style={{ color: 'rgba(255,255,255,0.15)', fontSize: '10px' }}>—</span>
-                          )}
-                        </td>
-
-                        <td style={{ textAlign: 'center' }}>
-                          {trendData.length > 1 ? (
-                            <div style={{ display: 'flex', justifyContent: 'center' }}>
-                              <SparkLine data={trendData} width={60} height={24} color={score >= 80 ? '#22c55e' : score >= 60 ? '#eab308' : '#ef4444'} />
-                            </div>
-                          ) : (
-                            <span style={{ color: 'rgba(255,255,255,0.15)', fontSize: '10px' }}>—</span>
-                          )}
-                        </td>
-
-                        <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
-                            <DeltaBadge current={score} previous={prevScore} />
-                            <ScoreBadge score={score} />
-                          </div>
-                        </td>
-
-                        <td style={{ textAlign: 'right', paddingRight: '16px' }}>
-                          <Link to={`/scan/${analysis.id}`}
-                            style={{ fontFamily: 'monospace', fontSize: '9px', color: 'rgba(139,92,246,0.7)', textDecoration: 'none', letterSpacing: '0.1em', border: '1px solid rgba(139,92,246,0.2)', padding: '4px 8px', transition: 'all 0.15s' }}
-                            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(139,92,246,0.1)'; e.currentTarget.style.color = '#a78bfa'; }}
-                            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(139,92,246,0.7)'; }}>
-                            VIEW →
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+            <DataTable
+              columns={columns}
+              data={filtered}
+              loading={loading}
+              minWidth="740px"
+              onRowClick={(analysis) => navigate(`/scan/${analysis.id}`)}
+              emptyState={
+                <EmptyState
+                  title="No scans in history"
+                  description="Browse your connected repositories to run your first full scan."
+                  action={
+                    <Button variant="primary" size="sm" onClick={() => navigate("/repositories")}>
+                      Browse Repositories
+                    </Button>
+                  }
+                />
+              }
+            />
+          </>
+        )}
       </div>
     </DashboardLayout>
   );

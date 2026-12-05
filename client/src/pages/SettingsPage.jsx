@@ -1,140 +1,311 @@
+import { useState } from "react";
 import DashboardLayout from "../Components/common/DashboardLayout.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
+import { useTheme } from "../hooks/useTheme.js";
+import {
+  PageHeader,
+  Card,
+  CardHeader,
+  Badge,
+  Button,
+  Select,
+  ConfirmDialog,
+} from "../Components/ui/index.js";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+const THEME_OPTIONS = [
+  {
+    id: "light",
+    label: "Light",
+    description: "Clean neutral daylight surface palette",
+  },
+  {
+    id: "dark",
+    label: "Dark",
+    description: "Low-glare technical dark palette",
+  },
+  {
+    id: "system",
+    label: "System",
+    description: "Follows your operating system preference",
+  },
+];
 
 export default function SettingsPage() {
   const { user, logout } = useAuth();
   const toast = useToast();
+  const { theme, resolvedTheme, setTheme } = useTheme();
 
-  const handleSave = () => {
-    toast.success("Preferences saved successfully");
+  const [sidebarDefault, setSidebarDefault] = useState(() => {
+    try {
+      return localStorage.getItem("repolens-sidebar-collapsed") === "true"
+        ? "collapsed"
+        : "expanded";
+    } catch {
+      return "expanded";
+    }
+  });
+
+  const [density, setDensity] = useState(() => {
+    try {
+      const saved = localStorage.getItem("repolens-density");
+      if (saved === "compact" || saved === "balanced") return saved;
+    } catch {
+      // ignore
+    }
+    return "balanced";
+  });
+
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+
+  const handleThemeChange = (mode) => {
+    setTheme(mode);
+    toast.success(`Theme switched to ${mode}`);
   };
+
+  const handleSidebarDefaultChange = (value) => {
+    setSidebarDefault(value);
+    try {
+      localStorage.setItem("repolens-sidebar-collapsed", String(value === "collapsed"));
+    } catch {
+      // ignore
+    }
+    toast.success(`Default sidebar set to ${value} (applies on next layout mount)`);
+  };
+
+  const handleDensityChange = (value) => {
+    setDensity(value);
+    document.documentElement.setAttribute("data-density", value);
+    try {
+      localStorage.setItem("repolens-density", value);
+    } catch {
+      // ignore
+    }
+    toast.success(`Display density set to ${value}`);
+  };
+
+  const isGitHubLinked = Boolean(user?.githubId || user?.provider === "GITHUB");
 
   return (
     <DashboardLayout>
-      <div className="space-y-4 animate-fade-up max-w-[800px] w-full mx-auto page-enter">
-        {/* ── Header ── */}
-        <div className="px-5 py-4" style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.015)" }}>
-          <div style={{ fontFamily: "monospace", fontSize: "9px", color: "rgba(255,255,255,0.3)", letterSpacing: "0.2em", textTransform: "uppercase", marginBottom: "4px" }}>REPOLENS V2 // NODE CONFIGURATION</div>
-          <h1 className="text-white font-mono font-bold text-[14px] tracking-wide mb-0.5 m-0">
-            System Settings &amp; Identity
-          </h1>
-          <p className="text-white/40 font-mono text-[10px] leading-relaxed mt-1 mb-0">
-            Manage your identity, integration hooks, and system preferences.
-          </p>
-        </div>
+      <div className="space-y-5 max-w-[880px] mx-auto page-enter">
+        <PageHeader
+          eyebrow="Settings"
+          title="Workspace & Account Settings"
+          description="Manage your connected account, GitHub integration, theme preferences, and active session."
+        />
 
-        {/* ── Profile ── */}
-        <div className="p-5" style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.015)" }}>
-          <h2 className="text-white/60 text-[10px] uppercase tracking-widest mb-4 font-mono font-bold flex items-center gap-2">
-            <span style={{ color: "#8b5cf6" }}>◆</span> User Profile Node
-          </h2>
-          <div className="flex items-center gap-5">
+        {/* 1. Account */}
+        <Card padding="md">
+          <CardHeader
+            title="Account"
+            description="Authenticated identity provided by your sign-in provider"
+            action={
+              <Badge tone="neutral" mono size="sm">
+                {user?.provider || "LOCAL"}
+              </Badge>
+            }
+          />
+          <div className="flex items-center gap-4">
             {user?.profilePic ? (
-              <img src={user.profilePic} alt="Avatar" className="w-14 h-14 object-cover grayscale-[20%]" style={{ border: "1px solid rgba(255,255,255,0.15)" }} />
+              <img
+                src={user.profilePic}
+                alt={user.name || "User avatar"}
+                className="w-14 h-14 rounded-full object-cover border border-[var(--border-default)] shrink-0"
+              />
             ) : (
-              <div className="w-14 h-14 flex items-center justify-center" style={{ border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.05)" }}>
-                <span className="text-white text-xl font-bold font-mono">{user?.name?.[0]?.toUpperCase()}</span>
+              <div className="w-14 h-14 rounded-full bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent-muted)] flex items-center justify-center font-mono text-lg font-bold shrink-0">
+                {user?.name?.[0]?.toUpperCase() || "U"}
               </div>
             )}
-            <div>
-              <div className="text-[9px] text-white/40 uppercase tracking-widest font-mono">Assigned Name</div>
-              <div className="text-white text-[13px] font-bold mb-2 font-mono">{user?.name}</div>
-              <div className="text-[9px] text-white/40 uppercase tracking-widest font-mono">Comm Channel</div>
-              <div className="text-white/60 text-[11px] font-mono">{user?.email}</div>
+            <div className="min-w-0 space-y-1">
+              <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                {user?.name || "Unknown User"}
+              </div>
+              <div className="font-mono text-xs text-[var(--text-secondary)] truncate">
+                {user?.email || "No email"}
+              </div>
+              {user?.username && (
+                <div className="font-mono text-xs text-[var(--text-tertiary)]">
+                  @{user.username}
+                </div>
+              )}
             </div>
           </div>
-        </div>
+        </Card>
 
-        {/* ── Integrations ── */}
-        <div className="p-5" style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.015)" }}>
-          <h2 className="text-white/60 text-[10px] uppercase tracking-widest mb-4 font-mono font-bold flex items-center gap-2">
-            <span style={{ color: "#3b82f6" }}>◆</span> Integration Hooks
-          </h2>
-          <div className="px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3" style={{ border: "1px solid rgba(255,255,255,0.05)", background: "rgba(255,255,255,0.02)" }}>
+        {/* 2. GitHub Integration */}
+        <Card padding="md">
+          <CardHeader
+            title="GitHub Integration"
+            description="OAuth access for listing repositories, browsing file trees, and running scans"
+          />
+          <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-2)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-              </svg>
+              <div className="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--surface-1)] border border-[var(--border-default)] flex items-center justify-center text-[var(--text-primary)] shrink-0">
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+                </svg>
+              </div>
               <div>
-                <div className="text-white text-[11px] font-bold font-mono">GitHub Source Provider</div>
-                <div className="text-white/40 text-[9px] mt-0.5 font-mono">{user?.provider === "GITHUB" ? `Linked as @${user.username}` : "Not connected"}</div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                    GitHub Repository Access
+                  </span>
+                  <Badge tone={isGitHubLinked ? "success" : "warning"} dot size="sm">
+                    {isGitHubLinked ? "Connected" : "Not connected"}
+                  </Badge>
+                </div>
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  {isGitHubLinked
+                    ? user?.username
+                      ? `Authorized as @${user.username}`
+                      : "GitHub OAuth token linked"
+                    : "Link GitHub to scan private and public repositories."}
+                </div>
               </div>
             </div>
-            {user?.provider === "GITHUB" ? (
-              <span className="text-[#22c55e] text-[8px] uppercase tracking-widest px-2 py-0.5 font-mono" style={{ border: "1px solid rgba(34,197,94,0.3)", background: "rgba(34,197,94,0.05)" }}>SECURE</span>
-            ) : (
-              <a href={`${import.meta.env.VITE_API_URL || "http://localhost:3000"}/auth/github`} className="text-white/70 px-3 py-1 text-[8px] uppercase tracking-widest hover:bg-white hover:text-black transition-colors font-mono" style={{ border: "1px solid rgba(255,255,255,0.2)", textDecoration: "none" }}>INITIATE LINK</a>
-            )}
-          </div>
-        </div>
 
-        {/* ── Preferences ── */}
-        <div className="p-5" style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.015)" }}>
-          <h2 className="text-white/60 text-[10px] uppercase tracking-widest mb-4 font-mono font-bold flex items-center gap-2">
-            <span style={{ color: "#10b981" }}>◆</span> System Preferences
-          </h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div>
-              <div className="text-[10px] text-white/60 uppercase tracking-widest font-mono mb-2">Display Density</div>
-              <select className="w-full font-mono text-[11px] text-white outline-none cursor-pointer p-2" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)" }}>
-                <option value="compact" style={{ background: "#050508" }}>Compact (Terminal)</option>
-                <option value="comfortable" style={{ background: "#050508" }}>Comfortable</option>
-              </select>
+            <a href={`${API_URL}/auth/github`} style={{ textDecoration: "none" }}>
+              <Button variant={isGitHubLinked ? "outline" : "primary"} size="sm">
+                {isGitHubLinked ? "Reconnect GitHub" : "Connect GitHub"}
+              </Button>
+            </a>
+          </div>
+        </Card>
+
+        {/* 3. Appearance & Theme Preference */}
+        <Card padding="md" className="space-y-4">
+          <CardHeader
+            title="Appearance"
+            description={`Active color scheme: ${resolvedTheme} mode`}
+          />
+
+          <div>
+            <div className="text-xs font-medium text-[var(--text-secondary)] mb-2">
+              Theme Preference
             </div>
-            <div>
-              <div className="text-[10px] text-white/60 uppercase tracking-widest font-mono mb-2">Export Format Default</div>
-              <select className="w-full font-mono text-[11px] text-white outline-none cursor-pointer p-2" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)" }}>
-                <option value="markdown" style={{ background: "#050508" }}>Markdown Report (.md)</option>
-                <option value="json" style={{ background: "#050508" }}>Raw Data (.json)</option>
-                <option value="pdf" style={{ background: "#050508" }}>PDF Document</option>
-              </select>
-            </div>
-            <div className="md:col-span-2">
-              <div className="text-[10px] text-white/60 uppercase tracking-widest font-mono mb-2">Custom OpenRouter API Key (Optional)</div>
-              <input type="password" placeholder="sk-or-v1-..." className="w-full font-mono text-[11px] text-white outline-none p-2" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)" }} />
-              <div className="text-[9px] text-white/30 font-mono mt-1">If provided, AI Insights will use this key instead of the system default.</div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {THEME_OPTIONS.map((opt) => {
+                const active = theme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleThemeChange(opt.id)}
+                    className={`p-3 rounded-[var(--radius-md)] border text-left cursor-pointer transition-all ${
+                      active
+                        ? "border-[var(--accent)] bg-[var(--accent-subtle)]"
+                        : "border-[var(--border-default)] bg-[var(--surface-2)] hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                        {opt.label}
+                      </span>
+                      {active && (
+                        <Badge tone="accent" size="sm">
+                          Active
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] m-0">
+                      {opt.description}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           </div>
-          
-          <button onClick={handleSave} className="font-mono text-[10px] font-bold tracking-[0.1em] text-white uppercase px-6 py-2 transition-colors" style={{ background: "rgba(139,92,246,0.15)", border: "1px solid rgba(139,92,246,0.4)" }} onMouseEnter={e => e.currentTarget.style.background = "rgba(139,92,246,0.25)"} onMouseLeave={e => e.currentTarget.style.background = "rgba(139,92,246,0.15)"}>
-            Save Preferences
-          </button>
-        </div>
+        </Card>
 
-        {/* ── Shortcuts ── */}
-        <div className="p-5" style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.015)" }}>
-          <h2 className="text-white/60 text-[10px] uppercase tracking-widest mb-4 font-mono font-bold flex items-center gap-2">
-            <span style={{ color: "#f59e0b" }}>◆</span> Global Keyboard Shortcuts
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* 4. Display Preferences */}
+        <Card padding="md">
+          <CardHeader
+            title="Display Preferences"
+            description="Persisted locally in your browser"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Select
+              label="Table & Row Density"
+              value={density}
+              onChange={(e) => handleDensityChange(e.target.value)}
+              options={[
+                { value: "balanced", label: "Balanced (Default)" },
+                { value: "compact", label: "Compact" },
+              ]}
+              hint="Controls vertical spacing in data tables."
+            />
+            <Select
+              label="Sidebar Default State"
+              value={sidebarDefault}
+              onChange={(e) => handleSidebarDefaultChange(e.target.value)}
+              options={[
+                { value: "expanded", label: "Expanded (240px)" },
+                { value: "collapsed", label: "Collapsed (64px)" },
+              ]}
+              hint="Sets the initial desktop sidebar width."
+            />
+          </div>
+        </Card>
+
+        {/* 5. Session Management */}
+        <Card padding="md" className="space-y-4">
+          <CardHeader
+            title="Session Management"
+            description="Keyboard navigation shortcuts and active authentication session"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {[
-              { key: "Cmd/Ctrl + K", label: "Open Global Search" },
-              { key: "G then D", label: "Go to Dashboard" },
+              { key: "⌘K / Ctrl+K", label: "Open Global Search & Command Palette" },
+              { key: "G then D", label: "Go to Overview" },
               { key: "G then R", label: "Go to Repositories" },
-              { key: "G then A", label: "Go to Analysis History" },
-              { key: "Esc", label: "Close Modals / Drawers" }
-            ].map(s => (
-              <div key={s.label} className="flex items-center justify-between p-2" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.04)" }}>
-                <span className="font-mono text-[10px] text-white/50">{s.label}</span>
-                <kbd className="font-mono text-[9px] text-white/80" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", padding: "2px 6px" }}>{s.key}</kbd>
+              { key: "G then A", label: "Go to Scans History" },
+            ].map((s) => (
+              <div
+                key={s.key}
+                className="flex items-center justify-between px-3 py-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-2)]"
+              >
+                <span className="text-xs text-[var(--text-secondary)]">{s.label}</span>
+                <kbd className="font-mono text-[10px] text-[var(--text-primary)] bg-[var(--surface-1)] border border-[var(--border-default)] px-1.5 py-0.5 rounded-[var(--radius-xs)]">
+                  {s.key}
+                </kbd>
               </div>
             ))}
           </div>
-        </div>
 
-        {/* ── Danger Zone ── */}
-        <div className="p-5" style={{ border: "1px solid rgba(239,68,68,0.25)", background: "rgba(239,68,68,0.02)" }}>
-          <h2 className="text-[#ef4444] text-[10px] uppercase tracking-widest mb-3 font-mono font-bold">Danger Zone</h2>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <span className="text-white/50 text-[10px] font-mono">Sever current session connection and clear local cache.</span>
-            <button onClick={logout} className="px-4 py-1.5 text-[9px] font-bold uppercase tracking-widest transition-colors font-mono text-[#ef4444] hover:bg-[rgba(239,68,68,0.15)]" style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.4)" }}>
-              TERMINATE SESSION
-            </button>
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-[13px] font-medium text-[var(--text-primary)]">
+                Sign out of RepoLens
+              </div>
+              <div className="text-xs text-[var(--text-secondary)]">
+                Clears your authentication cookies and ends the current session.
+              </div>
+            </div>
+            <Button
+              variant="danger"
+              size="md"
+              onClick={() => setConfirmLogoutOpen(true)}
+            >
+              Sign Out
+            </Button>
           </div>
-        </div>
+        </Card>
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmLogoutOpen}
+        onClose={() => setConfirmLogoutOpen(false)}
+        onConfirm={logout}
+        title="Sign out of RepoLens?"
+        description="You will need to sign in again to access repositories and scan reports."
+        confirmLabel="Sign Out"
+        danger
+      />
     </DashboardLayout>
   );
 }

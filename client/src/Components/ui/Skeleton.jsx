@@ -1,43 +1,52 @@
-export function SkeletonBlock({ width = '100%', height = '16px', style = {} }) {
-  return <div className="skeleton" style={{ width, height, ...style }} />;
+export function SkeletonBlock({ width = "100%", height = "16px", className = "", style = {} }) {
+  return <div className={`skeleton ${className}`} style={{ width, height, ...style }} />;
 }
 
 export function SkeletonCard({ lines = 3 }) {
   return (
-    <div style={{ padding: '16px', border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.01)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      <SkeletonBlock width="40%" height="9px" />
-      <SkeletonBlock width="60%" height="20px" />
-      {lines > 2 && <SkeletonBlock width="80%" height="9px" />}
+    <div className="p-4 border border-[var(--border-default)] rounded-[var(--radius-lg)] bg-[var(--surface-1)] flex flex-col gap-2.5">
+      <SkeletonBlock width="40%" height="10px" />
+      <SkeletonBlock width="60%" height="22px" />
+      {lines > 2 && <SkeletonBlock width="80%" height="10px" />}
     </div>
   );
 }
 
 export function SkeletonTable({ rows = 4 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-      <div style={{ display: 'flex', gap: '16px', paddingBottom: '8px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-        {[40, 25, 15, 20].map((w, i) => <SkeletonBlock key={i} width={`${w}%`} height="9px" />)}
+    <div className="flex flex-col gap-1">
+      <div className="flex gap-4 pb-2 border-b border-[var(--border-default)]">
+        {[40, 25, 15, 20].map((w, i) => (
+          <SkeletonBlock key={i} width={`${w}%`} height="10px" />
+        ))}
       </div>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} style={{ display: 'flex', gap: '16px', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
-          {[40, 25, 15, 20].map((w, j) => <SkeletonBlock key={j} width={`${w}%`} height="11px" />)}
+        <div key={i} className="flex gap-4 py-2.5 border-b border-[var(--border-subtle)] last:border-b-0">
+          {[40, 25, 15, 20].map((w, j) => (
+            <SkeletonBlock key={j} width={`${w}%`} height="12px" />
+          ))}
         </div>
       ))}
     </div>
   );
 }
 
+const GRID_COLS_MAP = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-2 md:grid-cols-3",
+  4: "grid-cols-2 md:grid-cols-4",
+};
+
 export function SkeletonStats({ count = 4 }) {
-  // Mirror the responsive grid used by the real stats
-  const cols = count <= 2 ? count : 2;
+  const gridClass = GRID_COLS_MAP[count] || GRID_COLS_MAP[4];
   return (
-    <div
-      className={`grid grid-cols-${cols} md:grid-cols-${count}`}
-      style={{ gap: '1px' }}
-    >
+    <div className={`grid ${gridClass} gap-3`}>
       {Array.from({ length: count }).map((_, i) => (
         <SkeletonCard key={i} lines={2} />
       ))}
     </div>
   );
 }
+
+export default SkeletonBlock;

@@ -300,7 +300,7 @@ export class ScannerService {
     }
 
     return dbFiles;
-  }
+  } 
 
   /**
    * Process files concurrently in groups of CONCURRENCY.
