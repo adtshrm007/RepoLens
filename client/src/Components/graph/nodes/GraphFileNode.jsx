@@ -22,11 +22,11 @@ const GraphFileNode = memo(function GraphFileNode({ data }) {
   const isCompact = nodeSize === "sm";
 
   const borderColor = isSelected
-    ? "var(--accent)"
+    ? "var(--signal)"
     : isSearchMatch
     ? "var(--warning)"
     : isConnected
-    ? "var(--info)"
+    ? "var(--tertiary-accent)"
     : "var(--border-default)";
 
   return (

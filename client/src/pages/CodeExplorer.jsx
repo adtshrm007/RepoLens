@@ -690,11 +690,11 @@ export default function CodeExplorer() {
                           lineRefs.current[lineNum] = el;
                         }}
                         onClick={() => setActiveLine(lineNum)}
-                        className={`flex items-start px-3 cursor-pointer transition-colors ${isActive
-                          ? "bg-[var(--accent-subtle)]"
+                        className={`flex items-start px-3 cursor-pointer transition-colors border-l-2 ${isActive
+                          ? "bg-[var(--accent-subtle)] border-[var(--signal)]"
                           : ann?.security
-                            ? "bg-[var(--danger-bg)]"
-                            : "hover:bg-[var(--surface-2)]"
+                            ? "bg-[var(--danger-bg)] border-[var(--danger)]"
+                            : "border-transparent hover:bg-[var(--surface-2)]"
                           }`}
                       >
                         <span

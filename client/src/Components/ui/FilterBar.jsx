@@ -1,6 +1,7 @@
 export function FilterBar({ left, right, children, className = "" }) {
   return (
     <div
+      data-v3-reveal
       className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 bg-[var(--surface-1)] border border-[var(--border-default)] rounded-[var(--radius-md)] ${className}`}
     >
       {children ? (

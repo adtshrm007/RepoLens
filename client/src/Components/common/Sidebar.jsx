@@ -124,11 +124,11 @@ export default function Sidebar({
             />
             {!collapsed && (
               <div className="min-w-0">
-                <div className="text-xs font-mono font-bold tracking-[0.16em] uppercase text-[var(--text-primary)] leading-tight truncate">
+                <div className="font-display text-xs font-bold tracking-[-0.01em] uppercase text-[var(--text-primary)] leading-tight truncate">
                   REPOLENS
                 </div>
                 <div className="text-[9px] font-mono tracking-[0.18em] uppercase text-[var(--text-tertiary)] leading-tight">
-                  V2 · INTELLIGENCE
+                  SIGNAL // V3
                 </div>
               </div>
             )}
@@ -194,10 +194,10 @@ export default function Sidebar({
                 className={({ isActive }) =>
                   `group flex items-center ${
                     collapsed ? "justify-center px-0" : "px-2.5 gap-2.5"
-                  } h-9 rounded-[var(--radius-sm)] text-[13px] font-medium transition-colors duration-[var(--transition-fast)] ${
+                  } h-9 rounded-[var(--radius-sm)] font-mono text-[11px] uppercase tracking-[0.08em] font-medium border-l-2 transition-colors duration-[var(--transition-fast)] ${
                     isActive
-                      ? "bg-[var(--accent-subtle)] text-[var(--accent)]"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]"
+                      ? "bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--signal)] font-semibold"
+                      : "text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]"
                   }`
                 }
               >
@@ -237,10 +237,10 @@ export default function Sidebar({
             className={({ isActive }) =>
               `flex items-center ${
                 collapsed ? "justify-center px-0" : "px-2.5 gap-2.5"
-              } h-8 rounded-[var(--radius-sm)] text-xs font-medium transition-colors ${
+              } h-8 rounded-[var(--radius-sm)] font-mono text-[11px] uppercase tracking-[0.08em] font-medium border-l-2 transition-colors ${
                 isActive
-                  ? "bg-[var(--accent-subtle)] text-[var(--accent)]"
-                  : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]"
+                  ? "bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--signal)] font-semibold"
+                  : "text-[var(--text-tertiary)] border-transparent hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]"
               }`
             }
           >

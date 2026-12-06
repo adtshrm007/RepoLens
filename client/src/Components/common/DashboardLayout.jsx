@@ -1,14 +1,18 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar.jsx";
 import DashboardNavbar from "./DashboardNavbar.jsx";
 import GlobalSearch from "../ui/GlobalSearch.jsx";
+import useWorkspaceScrollReveal from "../../hooks/useWorkspaceScrollReveal.js";
 
 const COLLAPSE_STORAGE_KEY = "repolens-sidebar-collapsed";
 
 export default function DashboardLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const mainRef = useRef(null);
+  const { pathname } = useLocation();
+  useWorkspaceScrollReveal(mainRef, pathname);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSE_STORAGE_KEY) === "true";
@@ -75,16 +79,9 @@ export default function DashboardLayout({ children }) {
   }, [navigate]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)] relative font-mono">
-      {/* Subtle 48px terminal grid matching Home & Auth */}
-      <div
-        className="fixed inset-0 pointer-events-none z-0"
-        style={{
-          backgroundImage:
-            "linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px)",
-          backgroundSize: "48px 48px",
-        }}
-      />
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)] relative">
+      {/* Subtle Signal & Structure coordinate dot-matrix backdrop */}
+      <div className="fixed inset-0 pointer-events-none z-0 bg-dot-matrix opacity-70" />
 
       <Sidebar
         isOpen={sidebarOpen}
@@ -105,7 +102,7 @@ export default function DashboardLayout({ children }) {
           toggleSidebar={() => setSidebarOpen((o) => !o)}
           onSearchOpen={() => setSearchOpen(true)}
         />
-        <main className="flex-1 overflow-auto p-3 sm:p-5 md:p-6 custom-scrollbar">
+        <main ref={mainRef} className="flex-1 overflow-auto p-3 sm:p-5 md:p-6 custom-scrollbar">
           <div className="max-w-[1360px] mx-auto w-full">{children}</div>
         </main>
       </div>

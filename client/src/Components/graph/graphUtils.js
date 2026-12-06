@@ -30,8 +30,8 @@ export const ROLE_META = {
     key: "route",
     label: "Route",
     short: "ROUTE",
-    colorVar: "#ec4899",
-    tintVar: "rgba(236, 72, 153, 0.12)",
+    colorVar: "var(--secondary-accent)",
+    tintVar: "var(--secondary-subtle)",
   },
   service: {
     key: "service",
@@ -44,8 +44,8 @@ export const ROLE_META = {
     key: "utility",
     label: "Utility",
     short: "UTIL",
-    colorVar: "#06b6d4",
-    tintVar: "rgba(6, 182, 212, 0.12)",
+    colorVar: "var(--tertiary-accent)",
+    tintVar: "var(--tertiary-subtle)",
   },
   external: {
     key: "external",

@@ -1,63 +1,99 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="rl-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#171926" />
-      <stop offset="100%" stop-color="#090A10" />
+    <linearGradient id="rl-housing" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E221A" />
+      <stop offset="55%" stop-color="#111310" />
+      <stop offset="100%" stop-color="#090A08" />
     </linearGradient>
-    <linearGradient id="rl-lens" x1="25" y1="24" x2="53" y2="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#C4B5FD" />
-      <stop offset="52%" stop-color="#8B5CF6" />
-      <stop offset="100%" stop-color="#38BDF8" />
+    <linearGradient id="rl-ring" x1="22" y1="18" x2="52" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D5FF45" />
+      <stop offset="55%" stop-color="#B8E830" />
+      <stop offset="100%" stop-color="#E47C50" />
     </linearGradient>
-    <linearGradient id="rl-prism" x1="12" y1="12" x2="48" y2="38" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#CBD5E1" />
+    <linearGradient id="rl-prism-a" x1="12" y1="14" x2="34" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F0EBDD" />
+      <stop offset="100%" stop-color="#C8C2B2" />
     </linearGradient>
-    <radialGradient id="rl-glow" cx="37" cy="36" r="18" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.32" />
-      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0" />
+    <linearGradient id="rl-prism-b" x1="20" y1="14" x2="42" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9A94E0" />
+      <stop offset="100%" stop-color="#5E589E" />
+    </linearGradient>
+    <radialGradient id="rl-lens-glow" cx="38" cy="34" r="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D5FF45" stop-opacity="0.28" />
+      <stop offset="70%" stop-color="#7772B8" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#111310" stop-opacity="0" />
     </radialGradient>
   </defs>
 
-  <!-- Precision obsidian badge -->
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#rl-bg)" />
-  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="11.25" stroke="#2D3248" stroke-width="1.5" />
-  <path d="M14 3.5H50" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1" stroke-linecap="round" />
-
-  <!-- Subtle optical lens ambient glow -->
-  <circle cx="37" cy="36" r="18" fill="url(#rl-glow)" />
-
-  <!-- Intersecting RepoLens prism / AST dependency beams (preserved original silhouette) -->
+  <!-- Chamfered precision housing -->
   <path
-    d="M11 45L28 17L35.5 27.5L47 12"
-    stroke="url(#rl-prism)"
-    stroke-width="4.25"
-    stroke-linecap="round"
-    stroke-linejoin="round"
+    d="M12 2.5H52L61.5 12V52L52 61.5H12L2.5 52V12L12 2.5Z"
+    fill="url(#rl-housing)"
+    stroke="#34372F"
+    stroke-width="1.6"
   />
   <path
-    d="M18.5 34.5L26 42.5"
-    stroke="#94A3B8"
-    stroke-width="3.25"
+    d="M13.5 5.5H50.5L58.5 13.5V50.5L50.5 58.5H13.5L5.5 50.5V13.5L13.5 5.5Z"
+    stroke="#F0EBDD"
+    stroke-opacity="0.08"
+    stroke-width="1"
+  />
+
+  <!-- Ambient optical glow -->
+  <circle cx="38" cy="34" r="18" fill="url(#rl-lens-glow)" />
+
+  <!-- Subtle architectural crosshair ticks -->
+  <path d="M9 12H13M11 10V14" stroke="#7A796E" stroke-width="1.2" stroke-linecap="round" />
+  <circle cx="53" cy="11" r="1.4" fill="#D5FF45" />
+
+  <!-- Structural Code Prism / AST Facets -->
+  <path
+    d="M13 46L26.5 14L35.5 29L25.5 34.5L21 46H13Z"
+    fill="url(#rl-prism-a)"
+  />
+  <path
+    d="M26.5 14L44 21L35.5 29L26.5 14Z"
+    fill="url(#rl-prism-b)"
+  />
+  <path
+    d="M19.5 37.5L29 37.5"
+    stroke="#111310"
+    stroke-width="2.6"
     stroke-linecap="round"
   />
 
-  <!-- Enhanced precision optical lens glass + ring + handle -->
-  <circle cx="37.5" cy="35.5" r="11" fill="#0C0E16" fill-opacity="0.88" stroke="url(#rl-lens)" stroke-width="3.5" />
+  <!-- Optical Scanner Lens & Precision Handle -->
+  <circle
+    cx="37.5"
+    cy="34.5"
+    r="11.5"
+    fill="#111310"
+    fill-opacity="0.92"
+    stroke="url(#rl-ring)"
+    stroke-width="3.2"
+  />
   <path
-    d="M45.5 43.5L52.5 50.5"
-    stroke="url(#rl-lens)"
-    stroke-width="4.25"
+    d="M46 43L53.5 50.5"
+    stroke="url(#rl-ring)"
+    stroke-width="4.2"
     stroke-linecap="round"
   />
+  <circle cx="53.5" cy="50.5" r="1.5" fill="#E47C50" />
 
-  <!-- Inner lens glint & center inspection reticle dot -->
+  <!-- Inner lens reticle & specular glint -->
   <path
-    d="M32.5 31.2C33.9 29.5 36.1 28.7 38.4 29"
-    stroke="#E0E7FF"
-    stroke-opacity="0.7"
+    d="M32 30.2C33.6 28.2 36.1 27.4 38.6 27.8"
+    stroke="#F0EBDD"
+    stroke-opacity="0.82"
     stroke-width="1.5"
     stroke-linecap="round"
   />
-  <circle cx="37.5" cy="35.5" r="2.2" fill="#38BDF8" />
+  <path
+    d="M37.5 29.5V31.5M37.5 37.5V39.5M32.5 34.5H34.5M40.5 34.5H42.5"
+    stroke="#D5FF45"
+    stroke-opacity="0.65"
+    stroke-width="1.2"
+    stroke-linecap="round"
+  />
+  <circle cx="37.5" cy="34.5" r="2.2" fill="#D5FF45" />
 </svg>

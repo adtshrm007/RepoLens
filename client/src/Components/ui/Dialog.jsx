@@ -51,12 +51,12 @@ export function Dialog({
           <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[var(--border-subtle)]">
             <div className="min-w-0">
               {title && (
-                <h2 className="text-sm font-semibold text-[var(--text-primary)] m-0">
+                <h2 className="font-display text-base font-bold text-[var(--text-primary)] m-0">
                   {title}
                 </h2>
               )}
               {description && (
-                <p className="text-xs text-[var(--text-secondary)] mt-1 mb-0">
+                <p className="font-sans text-xs text-[var(--text-secondary)] mt-1 mb-0">
                   {description}
                 </p>
               )}

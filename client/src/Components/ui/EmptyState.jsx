@@ -14,11 +14,11 @@ export function EmptyState({
           {icon}
         </div>
       )}
-      <h3 className="text-sm font-medium text-[var(--text-primary)] m-0">
+      <h3 className="font-display text-sm font-bold text-[var(--text-primary)] m-0">
         {title}
       </h3>
       {description && (
-        <p className="text-xs text-[var(--text-secondary)] mt-1 mb-0 max-w-sm leading-relaxed">
+        <p className="font-sans text-xs text-[var(--text-secondary)] mt-1 mb-0 max-w-sm leading-relaxed">
           {description}
         </p>
       )}

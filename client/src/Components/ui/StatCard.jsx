@@ -3,6 +3,8 @@ import Card from "./Card.jsx";
 const TONE_ACCENT = {
   default: "text-[var(--text-primary)]",
   accent: "text-[var(--accent)]",
+  orange: "text-[var(--secondary-accent)]",
+  violet: "text-[var(--tertiary-accent)]",
   success: "text-[var(--success)]",
   warning: "text-[var(--warning)]",
   danger: "text-[var(--danger)]",
@@ -20,9 +22,9 @@ export function StatCard({
   className = "",
 }) {
   return (
-    <Card padding="md" className={`flex flex-col justify-between gap-2 ${className}`}>
+    <Card padding="md" className={`flex flex-col justify-between gap-2.5 ${className}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-mono uppercase tracking-[0.08em] font-medium text-[var(--text-secondary)] truncate">
+        <span className="text-[10px] font-mono uppercase tracking-[0.14em] font-semibold text-[var(--text-tertiary)] truncate">
           {label}
         </span>
         {icon && (
@@ -33,11 +35,11 @@ export function StatCard({
       </div>
 
       {loading ? (
-        <div className="skeleton h-7 w-24 my-0.5" />
+        <div className="skeleton h-8 w-24 my-0.5" />
       ) : (
         <div className="flex items-baseline justify-between gap-2">
           <span
-            className={`text-2xl font-semibold tracking-tight font-mono leading-none ${
+            className={`font-display text-2xl sm:text-[28px] font-bold tracking-[-0.03em] tabular-nums leading-none ${
               TONE_ACCENT[tone] || TONE_ACCENT.default
             }`}
           >

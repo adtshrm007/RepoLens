@@ -38,7 +38,7 @@ export const Select = forwardRef(function Select(
         <select
           ref={ref}
           id={selectId}
-          className={`w-full appearance-none bg-[var(--surface-1)] text-[var(--text-primary)] border transition-colors duration-[var(--transition-fast)] outline-none cursor-pointer focus:border-[var(--border-focus)] disabled:opacity-50 disabled:cursor-not-allowed ${
+          className={`w-full font-sans appearance-none bg-[var(--surface-1)] text-[var(--text-primary)] border transition-colors duration-[var(--transition-fast)] outline-none cursor-pointer focus:border-[var(--border-focus)] disabled:opacity-50 disabled:cursor-not-allowed ${
             error
               ? "border-[var(--danger)] focus:border-[var(--danger)]"
               : "border-[var(--border-default)] hover:border-[var(--border-strong)]"

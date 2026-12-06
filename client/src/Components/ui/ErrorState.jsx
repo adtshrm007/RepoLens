@@ -17,11 +17,11 @@ export function ErrorState({
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
         </svg>
       </div>
-      <h3 className="text-sm font-semibold text-[var(--text-primary)] m-0">
+      <h3 className="font-display text-sm font-bold text-[var(--text-primary)] m-0">
         {title}
       </h3>
       {message && (
-        <p className="text-xs text-[var(--text-secondary)] mt-1 mb-0 max-w-md leading-relaxed">
+        <p className="font-sans text-xs text-[var(--text-secondary)] mt-1 mb-0 max-w-md leading-relaxed">
           {message}
         </p>
       )}

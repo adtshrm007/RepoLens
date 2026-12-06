@@ -30,6 +30,7 @@ export function DataTable({
 
   return (
     <div
+      data-v3-reveal
       className={`border border-[var(--border-default)] rounded-[var(--radius-lg)] bg-[var(--surface-1)] overflow-hidden ${className}`}
       style={{ boxShadow: "var(--shadow-xs)" }}
     >

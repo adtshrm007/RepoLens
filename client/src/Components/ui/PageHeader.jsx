@@ -8,19 +8,21 @@ export function PageHeader({
 }) {
   return (
     <div
-      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border-default)] ${className}`}
+      data-v3-reveal
+      className={`flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-4 border-b border-[var(--border-default)] ${className}`}
     >
       <div className="min-w-0">
         {eyebrow && (
-          <div className="text-[10px] font-mono font-medium uppercase tracking-[0.2em] text-[var(--text-tertiary)] mb-1">
-            {eyebrow}
+          <div className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-tertiary)] mb-1.5">
+            <span className="w-1.5 h-1.5 rounded-[1px] bg-[var(--signal)] shrink-0" />
+            <span>{eyebrow}</span>
           </div>
         )}
-        <h1 className="text-base sm:text-lg font-mono font-bold uppercase tracking-tight text-[var(--text-primary)] m-0 break-words">
+        <h1 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.025em] text-[var(--text-primary)] m-0 break-words leading-tight">
           {title}
         </h1>
         {description && (
-          <p className="text-xs font-mono text-[var(--text-secondary)] mt-1 mb-0 leading-relaxed">
+          <p className="font-sans text-xs sm:text-[13px] text-[var(--text-secondary)] mt-1 mb-0 leading-relaxed max-w-2xl">
             {description}
           </p>
         )}

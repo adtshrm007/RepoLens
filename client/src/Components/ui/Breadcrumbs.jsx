@@ -4,7 +4,7 @@ export function Breadcrumbs({ items = [], className = "" }) {
   if (!items || items.length === 0) return null;
 
   return (
-    <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 min-w-0 text-xs ${className}`}>
+    <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 min-w-0 font-mono text-[11px] uppercase tracking-[0.1em] ${className}`}>
       {items.map((item, idx) => {
         const isLast = idx === items.length - 1;
         return (

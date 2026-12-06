@@ -3,7 +3,7 @@ const DIMENSIONS = [
     key: "maintainability",
     label: "Maintainability",
     weight: 35,
-    color: "var(--info)",
+    color: "var(--tertiary-accent)",
     description: "Code complexity, function length, nesting depth, and dead code indicators.",
     factors: (metrics) =>
       [
@@ -46,7 +46,7 @@ const DIMENSIONS = [
     key: "architecture",
     label: "Architecture",
     weight: 20,
-    color: "var(--warning)",
+    color: "var(--secondary-accent)",
     description: "Dependency coupling heuristics (imports per file ratio).",
     factors: (metrics) =>
       [
@@ -61,7 +61,7 @@ const DIMENSIONS = [
     key: "documentation",
     label: "Documentation",
     weight: 10,
-    color: "var(--accent)",
+    color: "var(--warning)",
     description: "Baseline documentation coverage and JSDoc heuristics.",
     factors: () => [{ label: "Baseline heuristic", deduction: 30 }],
   },

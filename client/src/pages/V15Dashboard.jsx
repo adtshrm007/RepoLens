@@ -204,7 +204,7 @@ function SecurityPanel({ findings = [], repoFullName, onInspectFile }) {
   const SEVS = ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"];
   const SEV_COLORS = {
     CRITICAL: "var(--danger)",
-    HIGH: "#f97316",
+    HIGH: "var(--severity-high)",
     MEDIUM: "var(--warning)",
     LOW: "var(--success)",
   };

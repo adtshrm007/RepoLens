@@ -6,6 +6,7 @@ import { useGoogleLogin } from "@react-oauth/google";
 import api from "../services/api.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import ThemeSwitcher from "../Components/common/ThemeSwitcher.jsx";
+import { TechGrid, HalftoneGraphic } from "../Components/brand/index.js";
 import logo from "../assets/RepoLensLogo.svg";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
@@ -94,23 +95,13 @@ export default function Auth() {
   return (
     <div
       ref={container}
-      className="min-h-screen flex flex-col sm:flex-row items-center justify-center p-4 sm:p-6 relative overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)] font-mono selection:bg-[var(--accent-muted)]"
+      className="min-h-screen flex flex-col sm:flex-row items-center justify-center p-4 sm:p-6 relative overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)] selection:bg-[var(--signal)] selection:text-[var(--signal-ink)]"
     >
-      {/* Unified 48px terminal grid matching Home & Dashboard */}
-      <div
-        className="fixed inset-0 pointer-events-none"
-        style={{
-          backgroundImage:
-            "linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px)",
-          backgroundSize: "48px 48px",
-        }}
-      />
-      <div
-        className="absolute top-0 left-1/2 -translate-x-1/2 w-[720px] h-[360px] pointer-events-none"
-        style={{
-          background:
-            "radial-gradient(ellipse at top, var(--accent-subtle) 0%, transparent 72%)",
-        }}
+      <TechGrid variant="dot" crosshairs className="fixed inset-0" />
+      <HalftoneGraphic
+        tone="orange"
+        variant="corner"
+        className="fixed -bottom-10 -left-10 w-60 h-60 opacity-40"
       />
 
       {/* Top Navigation Row */}
@@ -132,20 +123,20 @@ export default function Auth() {
           className="relative overflow-hidden p-5 sm:p-8 rounded-[var(--radius-lg)] bg-[var(--surface-1)] border border-[var(--border-default)]"
           style={{ boxShadow: "var(--shadow-lg)" }}
         >
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[var(--accent-muted)] to-transparent" />
+          <div className="absolute top-0 left-0 right-0 h-0.5 bg-[var(--signal)]" />
 
           {/* Header */}
           <div className="mb-6 text-center">
             <div className="flex items-center justify-center gap-2 mb-3">
               <img src={logo} alt="RepoLens" className="w-8 h-8 rounded-[var(--radius-sm)]" />
             </div>
-            <div className="inline-block border border-[var(--accent-muted)] bg-[var(--accent-subtle)] text-[var(--accent)] rounded-[var(--radius-xs)] px-3 py-1 text-[10px] font-mono tracking-[0.14em] uppercase mb-3">
-              RepoLens V2 · Code Intelligence
+            <div className="inline-block bg-[var(--signal)] text-[var(--signal-ink)] rounded-[var(--radius-xs)] px-2.5 py-0.5 text-[10px] font-mono font-bold tracking-[0.16em] uppercase mb-3">
+              RepoLens // Signal &amp; Structure
             </div>
-            <h2 className="text-xl sm:text-2xl font-mono font-bold tracking-tight text-[var(--text-primary)] mb-1 uppercase">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] mb-1 uppercase">
               {mode === "login" ? "WELCOME BACK" : "CREATE ACCOUNT"}
             </h2>
-            <p className="text-[11px] font-mono text-[var(--text-secondary)] uppercase tracking-[0.14em]">
+            <p className="font-mono text-[11px] text-[var(--text-secondary)] uppercase tracking-[0.14em]">
               {mode === "login" ? "Sign in to continue" : "Start exploring your repos"}
             </p>
           </div>
@@ -159,7 +150,7 @@ export default function Auth() {
                 onClick={() => { setMode(m); setError(""); }}
                 className={`flex-1 py-2 text-[10px] font-mono uppercase tracking-[0.14em] rounded-[var(--radius-xs)] transition-all cursor-pointer ${
                   mode === m
-                    ? "bg-[var(--surface-1)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-xs)]"
+                    ? "bg-[var(--signal)] text-[var(--signal-ink)] font-bold shadow-[var(--shadow-xs)]"
                     : "text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
                 }`}
               >

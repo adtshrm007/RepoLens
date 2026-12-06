@@ -71,18 +71,21 @@ export function ThemeProvider({ children }) {
     const isDark = resolvedTheme === "dark";
     return {
       isDark,
-      bg: isDark ? "#09090D" : "#F4F5F8",
-      surface: isDark ? "#101118" : "#FFFFFF",
-      elevated: isDark ? "#1C1F2E" : "#EFEFF4",
-      border: isDark ? "#232636" : "#DFE2EA",
-      text: isDark ? "#F3F4F8" : "#12131A",
-      muted: isDark ? "#9CA0B3" : "#565A6B",
-      accent: isDark ? "#A78BFA" : "#6D4AFF",
-      success: isDark ? "#34D399" : "#15803D",
-      warning: isDark ? "#FBBF24" : "#B45309",
-      danger: isDark ? "#F87171" : "#DC2626",
-      info: isDark ? "#38BDF8" : "#0284C7",
-      grid: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(18, 19, 26, 0.045)",
+      bg: isDark ? "#111310" : "#F0EBDD",
+      surface: isDark ? "#181B16" : "#FAF8F2",
+      elevated: isDark ? "#292D25" : "#EAE4D5",
+      border: isDark ? "#34372F" : "#CFC8B6",
+      text: isDark ? "#F0EBDD" : "#111310",
+      muted: isDark ? "#B4B0A2" : "#46493F",
+      accent: isDark ? "#D5FF45" : "#34372F",
+      signal: "#D5FF45",
+      orange: isDark ? "#E47C50" : "#C95E32",
+      violet: isDark ? "#7772B8" : "#5D579E",
+      success: isDark ? "#4ADE80" : "#15803D",
+      warning: isDark ? "#EAB308" : "#A16207",
+      danger: isDark ? "#EF4444" : "#C82828",
+      info: isDark ? "#7772B8" : "#5D579E",
+      grid: isDark ? "rgba(240, 235, 221, 0.05)" : "rgba(17, 19, 16, 0.06)",
     };
   }, [resolvedTheme]);
 

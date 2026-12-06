@@ -20,10 +20,10 @@ import {
 } from "../Components/ui/index.js";
 
 const HEALTH_DIMENSIONS = [
-  { key: "maintainability", label: "Maintainability", weight: 35, color: "var(--info)" },
+  { key: "maintainability", label: "Maintainability", weight: 35, color: "var(--tertiary-accent)" },
   { key: "security", label: "Security", weight: 35, color: "var(--success)" },
-  { key: "architecture", label: "Architecture", weight: 20, color: "var(--warning)" },
-  { key: "documentation", label: "Documentation", weight: 10, color: "var(--accent)" },
+  { key: "architecture", label: "Architecture", weight: 20, color: "var(--secondary-accent)" },
+  { key: "documentation", label: "Documentation", weight: 10, color: "var(--signal)" },
 ];
 
 function scoreTone(score) {
@@ -423,15 +423,15 @@ export default function Dashboard() {
                     }
                   />
                 ) : (
-                  <div className="flex flex-col sm:flex-row items-center gap-6 pt-1">
-                    <div className="flex flex-col items-center gap-1.5 shrink-0">
-                      <HealthRing score={dimensionAverages.overall} size={104} />
-                      <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                        Overall Health
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center pt-1">
+                    <div className="sm:col-span-4 flex flex-col items-center sm:items-start sm:border-r sm:border-[var(--border-subtle)] sm:pr-4 shrink-0">
+                      <HealthRing score={dimensionAverages.overall} size={108} />
+                      <span className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+                        Weighted Composite
                       </span>
                     </div>
 
-                    <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="sm:col-span-8 w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {HEALTH_DIMENSIONS.map((dim) => {
                         const val = dimensionAverages[dim.key];
                         return (
@@ -596,7 +596,7 @@ export default function Dashboard() {
                       <SparkLine
                         data={trendValues}
                         height={54}
-                        color={scoreColor(trendValues[trendValues.length - 1])}
+                        color="var(--signal)"
                         showDots
                       />
                     </div>

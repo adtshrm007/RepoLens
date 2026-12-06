@@ -3,6 +3,12 @@ const TONES = {
     "bg-[var(--surface-elevated)] text-[var(--text-secondary)] border-[var(--border-default)]",
   accent:
     "bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--accent-muted)]",
+  signal:
+    "bg-[var(--signal)] text-[var(--signal-ink)] border-[var(--signal)]",
+  orange:
+    "bg-[var(--secondary-subtle)] text-[var(--secondary-accent)] border-[var(--secondary-accent)]/30",
+  violet:
+    "bg-[var(--tertiary-subtle)] text-[var(--tertiary-accent)] border-[var(--tertiary-accent)]/30",
   success:
     "bg-[var(--success-bg)] text-[var(--success)] border-[var(--success-border)]",
   warning:

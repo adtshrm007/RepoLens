@@ -43,7 +43,7 @@ export const Input = forwardRef(function Input(
         <input
           ref={ref}
           id={inputId}
-          className={`w-full bg-[var(--surface-1)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border transition-colors duration-[var(--transition-fast)] outline-none focus:border-[var(--border-focus)] disabled:opacity-50 disabled:cursor-not-allowed ${
+          className={`w-full font-sans bg-[var(--surface-1)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] border transition-colors duration-[var(--transition-fast)] outline-none focus:border-[var(--border-focus)] disabled:opacity-50 disabled:cursor-not-allowed ${
             error
               ? "border-[var(--danger)] focus:border-[var(--danger)]"
               : "border-[var(--border-default)] hover:border-[var(--border-strong)]"

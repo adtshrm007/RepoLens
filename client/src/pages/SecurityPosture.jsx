@@ -30,7 +30,7 @@ const SEV_TONE = {
 
 const SEV_COLOR = {
   CRITICAL: "var(--danger)",
-  HIGH: "#f97316",
+  HIGH: "var(--severity-high)",
   MEDIUM: "var(--warning)",
   LOW: "var(--success)",
 };

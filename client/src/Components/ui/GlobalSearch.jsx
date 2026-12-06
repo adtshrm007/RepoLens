@@ -231,7 +231,7 @@ function GlobalSearchModal({ onClose }) {
 
   const SEVERITY_COLORS = {
     CRITICAL: "var(--danger)",
-    HIGH: "#f97316",
+    HIGH: "var(--severity-high)",
     MEDIUM: "var(--warning)",
     LOW: "var(--success)",
   };
@@ -296,7 +296,7 @@ function GlobalSearchModal({ onClose }) {
               }}
               className={`font-mono text-[11px] px-2.5 py-1 rounded-[var(--radius-sm)] cursor-pointer transition-colors whitespace-nowrap ${
                 currentTab === "all"
-                  ? "bg-[var(--accent-subtle)] text-[var(--accent)] font-medium"
+                  ? "bg-[var(--signal)] text-[var(--signal-ink)] font-bold"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -312,7 +312,7 @@ function GlobalSearchModal({ onClose }) {
                 }}
                 className={`font-mono text-[11px] px-2.5 py-1 rounded-[var(--radius-sm)] cursor-pointer transition-colors whitespace-nowrap ${
                   currentTab === s.key
-                    ? "bg-[var(--accent-subtle)] text-[var(--accent)] font-medium"
+                    ? "bg-[var(--signal)] text-[var(--signal-ink)] font-bold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
