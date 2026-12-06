@@ -1,263 +1,342 @@
 <div align="center">
 
-# 🔭 RepoLens V2
+<img src="./client/src/assets/RepoLensLogo.svg" alt="RepoLens Logo" width="72" height="72" />
 
-**A High-Performance Static Analysis, Security Posture, and Dependency Graphing Engine.**
+# RepoLens V3 — Signal & Structure
+
+**See Beyond the Code.**  
+*A deterministic static analysis, security posture, dependency graph, and AI-assisted code intelligence platform.*
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Node.js-Express%205-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js" />
-  <img src="https://img.shields.io/badge/Tree--sitter-CST%20Parsing-4CAF50?style=for-the-badge&logo=tree&logoColor=white" alt="Tree-sitter" />
-  <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React" />
-  <img src="https://img.shields.io/badge/Prisma-6-2D3748?style=for-the-badge&logo=prisma&logoColor=white" alt="Prisma" />
-  <img src="https://img.shields.io/badge/PostgreSQL-Database-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/React-19-111310?style=for-the-badge&logo=react&logoColor=D5FF45" alt="React 19" />
+  <img src="https://img.shields.io/badge/Vite-8-111310?style=for-the-badge&logo=vite&logoColor=D5FF45" alt="Vite 8" />
+  <img src="https://img.shields.io/badge/Three.js-R3F%20%2B%20GSAP-111310?style=for-the-badge&logo=threedotjs&logoColor=D5FF45" alt="Three.js & GSAP" />
+  <img src="https://img.shields.io/badge/Node.js-Express%205-111310?style=for-the-badge&logo=nodedotjs&logoColor=D5FF45" alt="Express 5" />
+  <img src="https://img.shields.io/badge/Tree--sitter-CST%20Engine-111310?style=for-the-badge&logo=tree&logoColor=D5FF45" alt="Tree-sitter CST" />
+  <img src="https://img.shields.io/badge/Prisma%206-PostgreSQL-111310?style=for-the-badge&logo=prisma&logoColor=D5FF45" alt="Prisma 6 & PostgreSQL" />
 </p>
 
-### 🌐 [Live Demo: repo-lens-lovat.vercel.app](https://repo-lens-lovat.vercel.app/)
-
----
+**[Live Deployment → repo-lens-lovat.vercel.app](https://repo-lens-lovat.vercel.app/)**
 
 </div>
 
-## 📖 Table of Contents
+---
 
-- [🌐 Overview](#-overview)
-- [📸 Screenshots](#-screenshots)
-- [⚠️ Known Limitations](#️-known-limitations)
-- [⚙️ Core Engines (Not Just an AI Wrapper)](#️-core-engines-not-just-an-ai-wrapper)
-- [✨ Features](#-features)
-- [🛠 Tech Stack](#-tech-stack)
-- [🏗 Architecture](#️-architecture)
-- [🗄 Database Schema](#️-database-schema)
-- [📡 API Reference](#-api-reference)
-- [🚀 Getting Started](#-getting-started)
+## Table of Contents
+
+- [Overview](#overview)
+- [Core Philosophy: Deterministic Code First](#core-philosophy-deterministic-code-first)
+- [Features](#features)
+- [Design System & 3D Experience (RepoLens V3)](#design-system--3d-experience-repolens-v3)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [System Architecture](#system-architecture)
+- [Database Schema](#database-schema)
+- [API Reference](#api-reference)
+- [Getting Started](#getting-started)
+- [Testing & Verification](#testing--verification)
 
 ---
 
-## 🌐 Overview
+## Overview
 
-> **RepoLens V2** is a full-stack Code Intelligence Platform designed to audit your technical debt, map your architecture, and flag critical security vulnerabilities. 
+**RepoLens** is a full-stack **Code Intelligence Platform** built to measure repository health transparently, visualize module dependencies at scale, detect SAST and package vulnerabilities, and explain complex files without black-box heuristics.
 
-Unlike standard "AI Wrappers" that blindly dump source code into an LLM, RepoLens utilizes a multi-pass **deterministic engine** architecture. It performs deep structural CST parsing using Tree-sitter and lexical regex scanning entirely in-house using Node.js. LLMs are strictly relegated to a presentation layer—synthesizing our deterministic data into human-readable architecture summaries.
-
-> ⚠️ **Note on Language Support:** Currently, the deterministic static analysis and dependency graphing engines are heavily optimized for **JavaScript and TypeScript (JS/TS)**.
+> **Language Support:** Deterministic CST extraction, complexity profiling, and dependency graph parsing target **JavaScript and TypeScript** (`JS / JSX / TS / TSX` via `tree-sitter-javascript`, `tree-sitter-typescript`, and `@babel/parser`).
 
 ---
 
-## 📸 Screenshots
+## Core Philosophy: Deterministic Code First
 
-### 🖥️ Intelligence Dashboard
-> Aggregated health metrics, recently scanned repos, security overview, and health trend — all at a glance.
+Unlike generic "AI wrappers" that dump raw repositories into an LLM prompt, RepoLens separates **measurement** from **summarization**:
 
-![Dashboard](./screenshots/dashboard.png)
-
----
-
-### 📁 Connected Repositories
-> Browse and manage all your GitHub repositories synced to RepoLens.
-
-![Repositories](./screenshots/repositories.png)
-
----
-
-### 🔍 Scan Detail — Overview & Health
-> Per-scan intelligence summary with architecture breakdown, metrics, and AI-generated repository documentation.
-
-![Scan Detail](./screenshots/scan_detail.png)
+1. **Deterministic Backend Pipeline (`/scan`):**
+   - **Tree-sitter CST Extraction (`CSTDataExtractor`, `ComplexityAnalyzer`):** Computes LOC, function counts, average/largest function sizes, nesting depth, cyclomatic complexity, cognitive complexity, duplicate code indicators, and dead-code markers.
+   - **Dependency Graph Analyzer (`DependencyAnalyzer`):** Maps local file imports and external npm packages, computes fan-in/fan-out hotspots, and detects circular dependency cycles.
+   - **SAST + Secret Detection (`SASTEngine`, `SecretDetector`):** Evaluates structural rules (`EvalRule`, `CommandInjectionRule`, `SqlInjectionRule`, `DangerousHtmlRule`, `PathTraversalRule`, `WeakCryptoRule`, `InsecureRandomRule`, `PrototypePollutionRule`, `UnsafeDynamicImportRule`, `InsecureStorageRule`, `DataFlowTaintRule`) and entropy/pattern secrets.
+   - **OSV Advisory Audit (`dependencyVulnerability.service.js`):** Queries `package.json` dependencies against Open Source Vulnerabilities (OSV) records for CVEs/GHSAs and fixed versions.
+   - **Weighted Scoring Engines (`scoringEngine.service.js`, `securityScoring.service.js`):** Computes transparent 0–100 composites (**35% Maintainability · 35% Security · 20% Architecture · 10% Documentation**).
+2. **AI Synthesis Layer (`OpenRouter`):**
+   - Receives structured, compact JSON scan summaries rather than whole raw repositories—eliminating context-window bloat and keeping deterministic findings distinctly separated from AI-generated architectural guides and remediation suggestions.
 
 ---
 
-### `</>` Code Explorer
-> Select any file from your repository, browse the lazy-loaded file tree, and get a line-by-line AI deep-dive with security report.
+## Features
 
-![Code Explorer](./screenshots/code_explorer.png)
-
----
-
-
-
-## 🧠 Architecture & Design Philosophy (Not Just an AI Wrapper)
-
-RepoLens utilizes a **Dual Architecture** to balance deep intelligence with scalability, cost, and privacy.
-
-### 1. Manual Analysis (V1 Architecture)
-When you scan a single file manually, RepoLens sends the raw source code to the LLM (GPT-4o-mini). Because a single file is well within token limits, the AI acts as the primary SAST engine, reading every line and dynamically generating hyper-specific remediation advice based on the exact variables and logic it sees.
-
-### 2. Full Repository Scans (V1.5 Architecture)
-When scanning a full repository (top 50 files), sending raw code to an LLM is a disaster. It breaks token limits, costs a fortune, and causes massive AI hallucinations ("lost in the middle"). 
-
-For full repository scans, **the AI never sees your raw source code.** Instead, RepoLens relies on a robust backend pipeline of independent, deterministic services:
-
-1. **The CST Data Extractor:** Tree-sitter parses the code into a Concrete Syntax Tree to map cross-file dependencies and calculate exact LOC, nesting depth, and cyclomatic/cognitive complexity without AI.
-2. **The Dependency Scanner:** Resolves `package.json` dependencies against the Google OSV API to detect known CVEs/GHSAs.
-3. **The Security Scanner:** Uses Regex and CST tree-walking to detect unsafe structural implementations (e.g., `eval()`, SQL injections, Path Traversals) with 100% mathematical certainty.
-
-The local server saves these generic finding objects to PostgreSQL. **Only the resulting abstract JSON metadata is sent to the LLM.** 
-
-### Why this Hybrid CST + AI approach?
-- **Defeating Token Limits & Cost:** We compress 20,000 lines of code into a tiny JSON payload, reducing token costs by ~98%.
-- **Eliminating AI Hallucinations:** The AI operates on a foundation of absolute truth derived from CST. It cannot hallucinate a vulnerability if the CST parser didn't feed it one.
-- **Guaranteeing Source Code Privacy:** Because the CST parsing happens on the local server, your raw proprietary source code never leaves your backend infrastructure during a repo scan. 
-
-We use **Deterministic Code to do the scanning**, and **AI to do the storytelling** (synthesizing metrics into onboarding guides and architectural overviews).
+- **Intelligence Dashboard (`/dashboard`)** — Aggregated KPI metrics with count-up animations, weighted composite health ring (`35/35/20/10`), severity donut & bar charts, health score trend sparkline, and recent scan activity.
+- **Repository Explorer (`/repositories` & `/repositories/:owner/:repo`)** — Searchable, sortable, filterable GitHub repository inventory synced via Octokit, live tech-stack inspection, and one-click full scan initiation.
+- **Interactive Scan Reports (`/scan/:id`)** — Tabbed breakdown covering Overview, Health Score Deductions, Architecture, Files, Security, Dependencies, AI Documentation, and contextual AI Assistant Q&A.
+- **Dependency Graph Workspace (`/dependencies` & `/scan/:id?tab=architecture`)** — ReactFlow 12 canvas with **4 layout engines**:
+  - **ELK.js Hierarchical** (configurable node/layer spacing)
+  - **d3-force Force-Directed** clustering
+  - **Radial Focus** around a selected node
+  - **Folder Grouping** container bounds
+  - Includes node search, role classification filtering, focus neighbourhood isolation, cycle highlights, external package toggle, collapsible node inspector, minimap, fullscreen mode, and full-graph **SVG & PNG export** (`html-to-image`).
+- **IDE Code Explorer (`/explorer`)** — Three-pane workspace (lazy GitHub file tree / manual paste or upload, syntax-highlighted line viewer with deep-link jump to line via `?owner=&repo=&file=&line=`, and function/security finding inspection).
+- **Security Posture (`/security`)** — Cross-repository vulnerability ledger grouped by severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), category filters (`SAST`, `DEPENDENCY`, `SECRET`, `CONFIG`), and direct deep links into Code Explorer.
+- **Historical Scan Comparison (`/compare` & `/analysis`)** — Side-by-side comparison of any two stored PostgreSQL scans showing health deltas, complexity shifts, and resolved vs. newly introduced findings.
+- **Universal Command Palette (`Cmd/Ctrl + K` & `G D` / `G R` / `G A`)** — Search across repositories, historical scans, analyzed files, findings, navigation targets, and theme toggles.
 
 ---
 
-## ✨ Features
+## Design System & 3D Experience (RepoLens V3)
 
-### 🚀 Massive UI & UX Upgrade
-- **Dark Terminal Aesthetic** — A completely redesigned interface featuring rich `#050508` dark mode, glassmorphism panels, interactive micro-animations, and custom scrollbars.
-- **Universal Command Palette (⌘K)** — Instantly search across repositories, historical scans, security findings, and files.
+RepoLens V3 uses the **Signal & Structure** visual system across both its public site and authenticated workstation:
 
-### 📊 Explainable Health Metrics
-- **Transparent Scoring** — The overall health score is now visually broken down into its four pillars: Maintainability (35%), Security (35%), Architecture (20%), and Documentation (10%).
-
-### 🕸️ Interactive Dependency Graph
-- Enhanced ReactFlow graph that maps how files and modules import each other.
-- Features **Search**, **Focus Mode** (dimming unconnected nodes), and **Hide External** filters.
-
-### 🛡️ Security Posture Panel
-- Grouped vulnerability analysis featuring animated Severity Donut and Bar charts.
-- Quickly filter between CRITICAL, HIGH, MEDIUM, and LOW severity risks mapped to specific lines of code.
-
-### ⚖️ Side-by-Side Comparison
-- Compare two historical repository scans to track metric regressions, security vulnerability resolutions, and architecture drift over time.
+- **Palette & Dual Theme (`ThemeContext.jsx` + `index.css`):** Supports **Dark (`Obsidian Studio` — `#111310` canvas, `#181B16` surface, `#34372F` Graphite hairlines, `#F0EBDD` Bone ink, `#D5FF45` Signal Lime, `#E47C50` Burnt Orange, `#7772B8` Electric Violet)**, **Light (`Warm Bone Editorial` — `#F0EBDD` canvas, `#FAF8F2` surface, `#CFC8B6` borders)**, and **System** modes persisted before first paint without flash.
+- **Three-Voice Typography:** `Space Grotesk` (display headings & telemetry figures), `Instrument Sans` (UI copy & tables), and `IBM Plex Mono` (coordinate badges, code viewer, file paths, and metrics).
+- **Lazy-Loaded 3D Scenes (`Components/three/`):** Built with `three`, `@react-three/fiber` v9, and `@react-three/drei` v10 (`RepositorySphereScene` with curved `QuadraticBezierCurve3` dependency filaments & `OrbitControls`, `DependencyClusterScene`, and `SecurityShieldScene`). Automatically clamps DPR, pauses rendering offscreen via `IntersectionObserver`, and falls back to `BlueprintFallback` if WebGL is unavailable.
+- **Motion System (`GSAP 3 + ScrollTrigger + Lenis`):** Scrubbed scroll parallax, pipeline sweeps, dashboard count-ups, chart draws, and `<main>`-scoped workspace reveals (`useWorkspaceScrollReveal`)—all honoring `prefers-reduced-motion` and never interfering with ReactFlow canvas transforms.
 
 ---
 
-## 🛠 Tech Stack
+## Tech Stack
 
-### 💻 Backend (`/server`)
+### Frontend (`/client`)
 
-| Technology | Role |
-|:---|:---|
-| **Express 5** | High-performance HTTP server framework |
-| **Tree-sitter CST** | Deep code parsing and traversal |
-| **Prisma 6** | Type-safe ORM + database migrations |
-| **PostgreSQL** | Primary relational database |
-| **JSON Web Token** | Stateless, dual-token session management (`httpOnly` cookies) |
-| **OpenRouter (Axios)**| AI layer for human-readable summaries |
+| Technology | Version / Role |
+| :--- | :--- |
+| **React & React DOM** | `19.2.x` UI runtime |
+| **Vite (Rolldown)** | `8.0.x` build tool & dev server |
+| **Tailwind CSS & `@tailwindcss/vite`** | `4.3.x` utility engine + CSS custom tokens |
+| **React Router DOM** | `7.17.x` client routing |
+| **ReactFlow (`@xyflow/react`)** | `12.11.x` interactive node/edge canvas |
+| **ELK.js / d3-force / Dagre** | Graph layout algorithms |
+| **Three.js / `@react-three/fiber` / `drei`** | Lazy-loaded WebGL architecture & shield scenes |
+| **GSAP (`@gsap/react`) & Lenis** | ScrollTrigger choreography, micro-interactions, smooth landing scroll |
+| **Axios & `@react-oauth/google`** | Cookie JWT API client (with auto refresh) & Google OAuth |
+| **`html-to-image` & `react-markdown`** | Full-canvas SVG/PNG export & rendered AI documentation |
 
-### 🖥 Frontend (`/client`)
+### Backend (`/server`)
 
-| Technology | Role |
-|:---|:---|
-| **React 19** | Core UI component library |
-| **Vite 8** | Next-generation build tool and dev server |
-| **TailwindCSS 4** | Utility-first styling (supplemented with rich vanilla CSS) |
-| **React Router DOM 7** | Client-side routing and navigation |
-| **ReactFlow** | Dependency graph rendering |
+| Technology | Version / Role |
+| :--- | :--- |
+| **Node.js & Express** | `5.2.x` REST API & async scan orchestration |
+| **Tree-sitter (`tree-sitter`, JS/TS grammars)** | `0.25.x` / `0.23.x` Concrete Syntax Tree parsing |
+| **`@babel/parser` & `@babel/traverse`** | AST utilities |
+| **Prisma & PostgreSQL** | `6.19.x` ORM, schema migrations, relational telemetry |
+| **Octokit** | `5.0.x` GitHub API & file tree retrieval |
+| **JSON Web Token & `bcryptjs`** | Dual-token (`httpOnly` cookie access + refresh) session auth |
+| **Google Auth Library & OpenRouter (Axios)** | OAuth verification & AI summary/chat generation |
 
 ---
 
-## 🏗 Architecture
+## Project Structure
 
-<!-- TODO: re-add architecture diagram image -->
-
-```mermaid
-graph TD
-    subgraph Client [React 19 + Vite]
-        A[Dashboard & UI] --> B[ReactFlow Canvas]
-        A --> C[Global Search ⌘K]
-    end
-
-    subgraph Engines [Node.js Pipeline]
-        D[Tree-sitter CST Parser] --> E[Dependency Analyzer]
-        D --> F[Data Extractor]
-        D --> G[SAST Security Scanner]
-        F --> H[Rule & Scoring Engines]
-        G --> H
-        K[OSV Dependency Vulnerability] --> H
-    end
-
-    subgraph Database [PostgreSQL]
-        I[(Metrics, Findings, Graph, Health)]
-    end
-    
-    subgraph AI [OpenRouter]
-        J[Summarization LLM]
-    end
-
-    Client -- API Requests --> Engines
-    Engines -- Write Results --> Database
-    Database -- Aggregated JSON Schema --> J
-    J -- Markdown Summary --> Client
+```text
+RepoLens/
+├── README.md
+├── client/
+│   ├── index.html                  # Zero-FOUC theme/density bootstrap + Google Fonts
+│   ├── vite.config.js              # Vite 8 + Tailwind CSS v4 + COOP headers
+│   └── src/
+│       ├── assets/RepoLensLogo.svg # Chamfered Obsidian/Bone/Signal Lime SVG emblem
+│       ├── context/                # AuthContext, ThemeContext, ToastContext
+│       ├── hooks/                  # useAuth, useTheme, usePrefersReducedMotion, useWorkspaceScrollReveal
+│       ├── services/api.js         # Axios instance + 401 token refresh queue
+│       ├── utils/                  # motion.js, highlightCode.jsx
+│       ├── Components/
+│       │   ├── Landing/            # Hero, Philosophy, Pipeline, EditorMockup, Dependency, Security, Complexity, Comparison, Stack, CTA, Footer, ScrollDock
+│       │   ├── brand/              # TechGrid, HalftoneGraphic, SectionIndex, SplitHeadline, MagneticButton
+│       │   ├── three/              # SceneWrapper, ThreeCanvasHost, RepositorySphereScene, DependencyClusterScene, SecurityShieldScene, BlueprintFallback
+│       │   ├── common/             # DashboardLayout, Sidebar, DashboardNavbar, Navbar, ThemeSwitcher, ProtectedRoute
+│       │   ├── graph/              # DependencyGraphWorkspace, GraphToolbar, GraphDetailsPanel, GraphFileNode, FolderGroupNode, DependencyEdge, 4 layout engines
+│       │   └── ui/                 # Badge, Button, Card, StatCard, DataTable, Tabs, Dialog, FilterBar, GlobalSearch, HealthScoreBreakdown, SeverityChart, SparkLine
+│       └── pages/                  # Home, Auth, Dashboard, Repositories, RepoExplorer, AnalysisHistory, CompareScans, V15Dashboard, CodeExplorer, SecurityPosture, DependenciesWorkspace, SettingsPage
+└── server/
+    ├── server.js                   # Express 5 entry, CORS, /health, /health/ai, route mounts
+    ├── prisma/schema.prisma        # PostgreSQL schema (12 models + AuthProvider enum)
+    ├── tests/                      # 8 node:test suites (77 tests)
+    └── src/
+        ├── analysis/               # TreeSitterParser, ParserRegistry, CSTDataExtractor, ComplexityAnalyzer, DependencyAnalyzer, RuleEngine, SASTEngine, SecretDetector, FindingNormalizer
+        ├── controllers/            # user, repos, analysis, scan controllers
+        ├── middleware/             # verifyJWT, verifyGoogleToken
+        ├── routes/                 # user.route, repos.route, analysis.route, scan.routes
+        └── services/               # scanner, staticAnalysis, dependencyGraph, dependencyVulnerability, scoringEngine, securityScoring, github, aiAssistant, auth
 ```
 
 ---
 
-## 🗄 Database Schema
+## System Architecture
 
-RepoLens utilizes a highly normalized PostgreSQL schema mapped through Prisma.
+```mermaid
+graph TD
+    subgraph Client [React 19 + Vite 8 + R3F + GSAP]
+        L[Landing Page + 3D Scenes]
+        D[Workstation Shell + Dashboard]
+        G[ReactFlow + ELK / d3-force Graph]
+        E[3-Pane Code Explorer + Global Search]
+    end
 
-- **`User`**: Tracks authentication details.
-- **`RepositoryScan`**: Tracks the asynchronous background scan status and timestamps (`startedAt`, `completedAt`).
-- **`RepositoryFile` & `FileMetrics`**: Stores AST-parsed metrics (Lines of Code, Depth) per file.
-- **`SecurityFinding`**: Tracks discovered vulnerabilities (XSS, Hardcoded Secrets).
-- **`DependencyGraph`**: Stores the serialized Node/Edge JSON graph.
-- **`HealthScore`**: Stores the calculated 0-100 scores.
+    subgraph Server [Node.js + Express 5]
+        A[JWT & OAuth Auth /auth]
+        R[GitHub Octokit Service /repos]
+        S[Async Scanner Pipeline /scan]
+        T[Tree-sitter CST + Complexity + RuleEngine]
+        V[SASTEngine + SecretDetector + OSV API]
+        H[Scoring Engines 35/35/20/10]
+    end
+
+    subgraph Storage [PostgreSQL via Prisma 6]
+        DB[(Scans, Metrics, Findings, DependencyGraph, HealthScore)]
+    end
+
+    subgraph AI [OpenRouter]
+        LLM[Architectural & File Summarization]
+    end
+
+    Client -- HTTPS + httpOnly JWT Cookies --> Server
+    R --> S
+    S --> T
+    S --> V
+    T --> H
+    V --> H
+    H --> DB
+    DB -- Compact Metadata JSON --> LLM
+    LLM -- Structured Summaries --> Client
+```
 
 ---
 
-## 📡 API Reference
+## Database Schema
 
-All routes are prefixed with the base URL (default: `http://localhost:3000`).
+Defined in [`server/prisma/schema.prisma`](file:///c:/Users/adtsh/Documents/Projects/RepoLens/server/prisma/schema.prisma):
 
-### 🔬 Scans (`/analysis`)
-- `POST /analysis/run` - Triggers a V2 background scan pipeline.
-- `GET /analysis/dashboard-stats` - Aggregated metrics for the home dashboard.
-- `GET /analysis/search` - Global text search across repos, files, and findings.
-- `GET /analysis/compare` - Compare two scan IDs side-by-side using Postgres aggregate queries.
-- `POST /analysis/ask` - Chat with the AI assistant based on deterministic scan context.
+- **`User`**: Custom/Google/GitHub identity (`AuthProvider`), hashed password, OAuth IDs/tokens, `appRefreshToken`.
+- **`Repository`**: Linked GitHub repo metadata (`name`, `fullName`, `githubRepoId`, `repoUrl`, `isPrivate`, `language`).
+- **`RepositoryScan`**: Scan lifecycle (`SCANNING`, `ANALYZING`, `COMPLETED`, `FAILED`), file counts, `startedAt` / `completedAt`.
+- **`RepositoryFile` & `FileClassification` & `FileMetrics`**: Per-file extension, size, role type, LOC, function/component/hook counts, average/largest function length, nesting depth, `cyclomaticComplexity`, `cognitiveComplexity`, `duplicateCodeBlocks`, `deadCodeIndicators`, and `contentHash`.
+- **`SecurityFinding` & `Finding`**: Legacy + normalized RuleEngine findings across `SECURITY`, `DEPENDENCY`, `COMPLEXITY`, `CODE_QUALITY`, and `ARCHITECTURE` with `cwe`, `cve`, `cvss`, exact line spans, `evidence`, and `recommendation`.
+- **`DependencyGraph`**: Serialized `nodes`, `edges`, circular `cycles`, fan-in `hotspots`, and summary `metrics`.
+- **`HealthScore`**: Composite `overall`, weighted pillars (`maintainability`, `security`, `architecture`, `documentation`), plus standalone `securityScore`, `securityGrade`, and `securityBreakdown`.
+- **`ArchitectureModel`, `OnboardingGuide`, `FileDocumentation`**: Layer summaries (`frontendLayer`, `apiLayer`, `serviceLayer`, `dataLayer`, `authLayer`), onboarding entry points, and persisted file docs.
 
 ---
 
-## 🚀 Getting Started
+## API Reference
+
+All API routes run on the backend base URL (default `http://localhost:3000`). Protected routes verify `httpOnly` JWT cookies via `verifyJWT.middleware.js`.
+
+### Health
+- `GET /health` — Service health & timestamp.
+- `GET /health/ai` — Verifies OpenRouter connectivity without exposing keys.
+
+### Auth (`/auth`)
+- `POST /auth/register` · `POST /auth/login` · `POST /auth/logout` · `POST /auth/refresh`
+- `POST /auth/google` — Google ID/access token sign-in.
+- `GET /auth/github` · `GET /auth/github/callback` — GitHub OAuth flow.
+- `GET /auth/me` — Hydrate current authenticated session.
+
+### Repositories (`/repos`)
+- `GET /repos` — List authenticated user's GitHub repositories.
+- `GET /repos/:owner/:repo` — Repository metadata.
+- `GET /repos/:owner/:repo/files` — Lazy directory/file tree loader (`?path=`).
+- `GET /repos/:owner/:repo/tech-stack` — Dependencies and npm scripts overview.
+
+### Repository Scans (`/scan`)
+- `POST /scan` — Start background full repository scan (`{ owner, repoName }`).
+- `GET /scan/:id/status` — Poll background scan progress.
+- `GET /scan/:id/files` — Paginated/filtered file metrics list for a scan.
+- `GET /scan/:id` — Full scan payload (metrics, health, graph, findings, architecture, onboarding).
+
+### Analysis & Intelligence (`/analysis`)
+- `POST /analysis/run` — Execute repository analysis pipeline.
+- `POST /analysis/manual` — Single-file analysis from pasted source.
+- `POST /analysis/explore` · `POST /analysis/explore-repo` — Deep-dive file inspector (line-level security & function breakdown).
+- `POST /analysis/generate-docs` — Generate repository documentation markdown.
+- `POST /analysis/ask` — Contextual AI assistant chat scoped to a scan ID.
+- `GET /analysis/dashboard-stats` — Aggregated KPIs, severity counts, recent scans, and health trends.
+- `GET /analysis/history` — User's historical scan log.
+- `GET /analysis/compare?a=<scanId>&b=<scanId>` — Side-by-side scan comparison.
+- `GET /analysis/search?q=<query>` — Unified global search across scans, files, and findings.
+- `GET /analysis/repo/:repoId/latest/{metrics|health|graph|security|onboarding|findings}` — Latest scan slices per repository.
+- `GET /analysis/:id` — Single analysis record by ID.
+
+---
+
+## Getting Started
 
 ### Prerequisites
-- **Node.js** 18+
-- **PostgreSQL** database
-- **GitHub OAuth App**
+- **Node.js 20+** (`client/package.json` specifies `>=20.0.0`)
+- **PostgreSQL** instance
+- **GitHub OAuth App** (for repo scanning) and **Google OAuth Client ID** (optional, for Google sign-in)
 - **OpenRouter API Key**
 
 ### 1. Clone & Install
 ```bash
-git clone [INSERT REAL URL HERE]
+git clone https://github.com/adtshrm007/RepoLens.git
 cd RepoLens
 
-# Install Server
-cd server && npm install
-
-# Install Client
-cd ../client && npm install
-```
-
-### 2. Configure Environment (`server/.env`)
-```env
-DATABASE_URL=postgresql://user:pass@localhost:5432/repolens
-CLIENT_URL=http://localhost:5173
-ACCESS_TOKEN_SECRET=supersecret
-REFRESH_TOKEN_SECRET=supersecret_refresh
-GITHUB_CLIENT_ID=your_id
-GITHUB_CLIENT_SECRET=your_secret
-OPENROUTER_API_KEY=your_key
-```
-
-### 3. Run the App
-**Server:**
-```bash
+# Install Backend Dependencies
 cd server
+npm install
+
+# Install Frontend Dependencies
+cd ../client
+npm install
+```
+
+### 2. Configure Environment Variables
+
+**`server/.env`**
+```env
+PORT=3000
+NODE_ENV=development
+DATABASE_URL=postgresql://user:password@localhost:5432/repolens
+CLIENT_URL=http://localhost:5173
+
+ACCESS_TOKEN_SECRET=your_access_token_secret
+ACCESS_TOKEN_EXPIRY=15m
+REFRESH_TOKEN_SECRET=your_refresh_token_secret
+REFRESH_TOKEN_EXPIRY=7d
+
+GITHUB_CLIENT_ID=your_github_oauth_client_id
+GITHUB_CLIENT_SECRET=your_github_oauth_client_secret
+GOOGLE_CLIENT_ID=your_google_oauth_client_id
+
+OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_MODEL=openai/gpt-4o-mini
+```
+
+**`client/.env`**
+```env
+VITE_API_URL=http://localhost:3000
+VITE_GOOGLE_CLIENT_ID=your_google_oauth_client_id
+```
+
+### 3. Push Schema & Run Locally
+```bash
+# Terminal 1 — Backend
+cd server
+npx prisma generate
 npx prisma db push
 npm run dev
-```
 
-**Client:**
-```bash
+# Terminal 2 — Frontend
 cd client
 npm run dev
 ```
 
 ---
 
+## Testing & Verification
+
+### Backend Unit Tests (`/server`)
+```bash
+cd server
+npm test
+```
+Runs 8 `node --test` suites covering Tree-sitter cognitive & cyclomatic complexity, FindingNormalizer deduplication, RuleEngine thresholds, SAST rules, SecretDetector, OSV vulnerability mapping, and SecurityScoringEngine (77 test cases).
+
+### Frontend Build & Lint (`/client`)
+```bash
+cd client
+npm run build
+npm run lint
+```
+
+---
+
 <div align="center">
-  <p><i>Built with ♥ using React, Tree-sitter CST, Prisma, and Express</i></p>
+  <p>Built with React 19, Three.js, GSAP, ReactFlow, Tree-sitter CST, Express 5, and Prisma 6.</p>
 </div>
