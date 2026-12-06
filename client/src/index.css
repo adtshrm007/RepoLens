@@ -486,12 +486,19 @@ body {
 /* ─── Print / PDF ────────────────────────────────────────────────────────── */
 @media print {
   aside, nav, .no-print, button, .modal-enter { display: none !important; }
-  body {
-    background: var(--bg-app) !important;
-    color: var(--text-primary) !important;
+  html, body, #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+    color: #111310 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+  .md\:pl-\[var\(--sidebar-width\)\],
+  .md\:pl-\[var\(--sidebar-collapsed-width\)\] {
+    padding-left: 0 !important;
+  }
+  main { overflow: visible !important; padding: 0 !important; }
   .print-section { page-break-inside: avoid; }
   a { text-decoration: none; }
 }

@@ -633,11 +633,11 @@ export default function V15Dashboard() {
     };
   }, [id]);
 
-  // Lazy-fetch files when user visits Files or Overview (for insights) on a COMPLETED scan
+  // Lazy-fetch files when user visits Files, Overview, or opens Export Modal on a COMPLETED scan
   const filesLoadedRef = useRef(false);
   useEffect(() => {
     if (
-      (activeTab === "files" || activeTab === "overview") &&
+      (activeTab === "files" || activeTab === "overview" || exportOpen) &&
       !filesLoadedRef.current &&
       data?.status === "COMPLETED"
     ) {
@@ -659,7 +659,7 @@ export default function V15Dashboard() {
         active = false;
       };
     }
-  }, [activeTab, id, data?.status]);
+  }, [activeTab, exportOpen, id, data?.status]);
 
   const handleGenerateRepoDocs = async () => {
     const fullName = data?.repository?.fullName;
@@ -1290,7 +1290,12 @@ export default function V15Dashboard() {
       <ExportModal
         isOpen={exportOpen}
         onClose={() => setExportOpen(false)}
-        scanData={{ ...data, metrics, securityFindings: allSecurityItems }}
+        scanData={{
+          ...data,
+          metrics,
+          securityFindings: allSecurityItems,
+          analyzedFileList: files,
+        }}
       />
     </DashboardLayout>
   );
