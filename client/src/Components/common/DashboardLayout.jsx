@@ -95,7 +95,7 @@ export default function DashboardLayout({ children }) {
 
       <div
         className={`flex-1 flex flex-col min-w-0 relative z-10 transition-[padding-left] duration-[var(--transition-base)] ${
-          collapsed ? "md:pl-[64px]" : "md:pl-[240px]"
+          collapsed ? "md:pl-[var(--sidebar-collapsed-width)]" : "md:pl-[var(--sidebar-width)]"
         }`}
       >
         <DashboardNavbar

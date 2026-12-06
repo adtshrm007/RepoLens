@@ -149,21 +149,36 @@ export default function Sidebar({
           )}
         </div>
 
-        {/* Search / Command Trigger */}
-        <div className={`px-2.5 pt-3 pb-1 ${collapsed ? "flex justify-center" : ""}`}>
+        {/* Search / Command Trigger & Expand Control */}
+        <div className={`px-2.5 pt-3 pb-1.5 ${collapsed ? "flex flex-col items-center gap-1.5" : ""}`}>
           {collapsed ? (
-            <Tooltip content="Search / Command (⌘K)" side="right">
-              <button
-                type="button"
-                onClick={onSearchOpen}
-                aria-label="Open command palette"
-                className="w-9 h-9 flex items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                </svg>
-              </button>
-            </Tooltip>
+            <>
+              <Tooltip content="Expand sidebar" side="right">
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  aria-label="Expand sidebar"
+                  className="hidden md:flex items-center justify-center w-9 h-9 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] transition-colors cursor-pointer"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 4.5l7.5 7.5-7.5 7.5m-6-15l7.5 7.5-7.5 7.5" />
+                  </svg>
+                </button>
+              </Tooltip>
+
+              <Tooltip content="Search / Command (⌘K)" side="right">
+                <button
+                  type="button"
+                  onClick={onSearchOpen}
+                  aria-label="Open command palette"
+                  className="w-9 h-9 flex items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] transition-colors cursor-pointer"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                  </svg>
+                </button>
+              </Tooltip>
+            </>
           ) : (
             <button
               type="button"
@@ -182,7 +197,13 @@ export default function Sidebar({
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 px-2.5 py-2 overflow-y-auto custom-scrollbar flex flex-col gap-0.5">
+        <nav
+          className={
+            collapsed
+              ? "flex-1 px-2.5 py-2 flex flex-col items-center gap-1.5 overflow-visible"
+              : "flex-1 px-2.5 py-2 overflow-y-auto custom-scrollbar flex flex-col gap-0.5"
+          }
+        >
           {NAV_ITEMS.map((item) => {
             const linkEl = (
               <NavLink
@@ -192,23 +213,27 @@ export default function Sidebar({
                 onClick={() => setIsOpen(false)}
                 style={{ textDecoration: "none" }}
                 className={({ isActive }) =>
-                  `group flex items-center ${
-                    collapsed ? "justify-center px-0" : "px-2.5 gap-2.5"
-                  } h-9 rounded-[var(--radius-sm)] font-mono text-[11px] uppercase tracking-[0.08em] font-medium border-l-2 transition-colors duration-[var(--transition-fast)] ${
-                    isActive
-                      ? "bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--signal)] font-semibold"
-                      : "text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]"
-                  }`
+                  collapsed
+                    ? `group w-9 h-9 flex items-center justify-center rounded-[var(--radius-sm)] border transition-colors duration-[var(--transition-fast)] ${
+                        isActive
+                          ? "bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--signal)] shadow-[var(--shadow-xs)]"
+                          : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] hover:border-[var(--border-default)]"
+                      }`
+                    : `group flex items-center px-2.5 gap-2.5 h-9 rounded-[var(--radius-sm)] font-mono text-[11px] uppercase tracking-[0.08em] font-medium border-l-2 transition-colors duration-[var(--transition-fast)] ${
+                        isActive
+                          ? "bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--signal)] font-semibold"
+                          : "text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]"
+                      }`
                 }
               >
                 {({ isActive }) => (
                   <>
                     <span
-                      className={
+                      className={`inline-flex items-center justify-center ${
                         isActive
                           ? "text-[var(--accent)]"
                           : "text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]"
-                      }
+                      }`}
                     >
                       {item.icon}
                     </span>
@@ -219,7 +244,7 @@ export default function Sidebar({
             );
 
             return collapsed ? (
-              <Tooltip key={item.path} content={item.label} side="right" className="w-full justify-center">
+              <Tooltip key={item.path} content={item.label} side="right">
                 {linkEl}
               </Tooltip>
             ) : (
@@ -228,41 +253,47 @@ export default function Sidebar({
           })}
         </nav>
 
-        {/* Bottom Collapse Toggle (when collapsed) & Code Explorer quick link */}
-        <div className="p-2.5 border-t border-[var(--border-subtle)] flex flex-col gap-1">
-          <NavLink
-            to="/explorer"
-            onClick={() => setIsOpen(false)}
-            style={{ textDecoration: "none" }}
-            className={({ isActive }) =>
-              `flex items-center ${
-                collapsed ? "justify-center px-0" : "px-2.5 gap-2.5"
-              } h-8 rounded-[var(--radius-sm)] font-mono text-[11px] uppercase tracking-[0.08em] font-medium border-l-2 transition-colors ${
-                isActive
-                  ? "bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--signal)] font-semibold"
-                  : "text-[var(--text-tertiary)] border-transparent hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]"
-              }`
-            }
-          >
-            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
-            </svg>
-            {!collapsed && <span className="truncate">Code Explorer</span>}
-          </NavLink>
+        {/* Bottom Code Explorer Quick Link */}
+        <div
+          className={`p-2.5 border-t border-[var(--border-subtle)] flex ${
+            collapsed ? "flex-col items-center" : "flex-col gap-1"
+          }`}
+        >
+          {(() => {
+            const explorerLink = (
+              <NavLink
+                to="/explorer"
+                onClick={() => setIsOpen(false)}
+                style={{ textDecoration: "none" }}
+                className={({ isActive }) =>
+                  collapsed
+                    ? `w-9 h-9 flex items-center justify-center rounded-[var(--radius-sm)] border transition-colors ${
+                        isActive
+                          ? "bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--signal)] shadow-[var(--shadow-xs)]"
+                          : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] hover:border-[var(--border-default)]"
+                      }`
+                    : `flex items-center px-2.5 gap-2.5 h-8 rounded-[var(--radius-sm)] font-mono text-[11px] uppercase tracking-[0.08em] font-medium border-l-2 transition-colors ${
+                        isActive
+                          ? "bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--signal)] font-semibold"
+                          : "text-[var(--text-tertiary)] border-transparent hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]"
+                      }`
+                }
+              >
+                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
+                </svg>
+                {!collapsed && <span className="truncate">Code Explorer</span>}
+              </NavLink>
+            );
 
-          {collapsed && (
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              aria-label="Expand sidebar"
-              title="Expand sidebar"
-              className="hidden md:flex items-center justify-center h-8 w-full rounded-[var(--radius-sm)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors cursor-pointer"
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 4.5l7.5 7.5-7.5 7.5m-6-15l7.5 7.5-7.5 7.5" />
-              </svg>
-            </button>
-          )}
+            return collapsed ? (
+              <Tooltip content="Code Explorer" side="right">
+                {explorerLink}
+              </Tooltip>
+            ) : (
+              explorerLink
+            );
+          })()}
         </div>
       </aside>
     </>
