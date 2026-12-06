@@ -3,7 +3,9 @@ import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import DashboardLayout from "../Components/common/DashboardLayout.jsx";
 import api from "../services/api.js";
+import { formatCwe } from "../utils/findingFormat.js";
 import { SeverityDonut, SeverityBars } from "../Components/ui/SeverityChart.jsx";
+import { CweBadge } from "../Components/ui/Badge.jsx";
 import {
   PageHeader,
   Card,
@@ -235,9 +237,10 @@ export default function SecurityPosture() {
       if (categoryFilter !== "ALL" && f._categoryKey !== categoryFilter) return false;
       if (repoFilter !== "ALL" && f._repoFullName !== repoFilter) return false;
       if (q) {
+        const cweSearch = formatCwe(f.cwe)?.searchText || "";
         const hay = `${f.type || ""} ${f.symbol || ""} ${f.file || ""} ${f._repoFullName || ""} ${
           f.description || ""
-        } ${f.explanation || ""} ${f.cve || ""} ${f.cwe || ""}`.toLowerCase();
+        } ${f.explanation || ""} ${f.cve || ""} ${cweSearch}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -555,11 +558,7 @@ export default function SecurityPosture() {
                                     {f.cve}
                                   </Badge>
                                 )}
-                                {f.cwe && (
-                                  <Badge tone="info" mono size="sm">
-                                    {f.cwe}
-                                  </Badge>
-                                )}
+                                <CweBadge cwe={f.cwe} />
                                 {f.cvss && (
                                   <Badge tone="warning" mono size="sm">
                                     CVSS {f.cvss}

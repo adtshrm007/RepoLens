@@ -128,7 +128,9 @@ export default function Auth() {
           {/* Header */}
           <div className="mb-6 text-center">
             <div className="flex items-center justify-center gap-2 mb-3">
-              <img src={logo} alt="RepoLens" className="w-8 h-8 rounded-[var(--radius-sm)]" />
+              <Link to="/" aria-label="Go to Home page" className="inline-flex">
+                <img src={logo} alt="RepoLens" className="w-8 h-8 rounded-[var(--radius-sm)] hover:scale-105 transition-transform" />
+              </Link>
             </div>
             <div className="inline-block bg-[var(--signal)] text-[var(--signal-ink)] rounded-[var(--radius-xs)] px-2.5 py-0.5 text-[10px] font-mono font-bold tracking-[0.16em] uppercase mb-3">
               RepoLens // Signal &amp; Structure

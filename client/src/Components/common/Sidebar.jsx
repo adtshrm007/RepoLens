@@ -111,16 +111,18 @@ export default function Sidebar({
         >
           <button
             type="button"
+            title="Go to Home page"
+            aria-label="Go to Home page"
             onClick={() => {
-              navigate("/dashboard");
+              navigate("/");
               setIsOpen(false);
             }}
-            className="flex items-center gap-2.5 min-w-0 cursor-pointer bg-transparent border-none p-0 text-left"
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer bg-transparent border-none p-0 text-left group"
           >
             <img
               src={logo}
               alt="RepoLens"
-              className="w-7 h-7 rounded-[var(--radius-sm)] shrink-0"
+              className="w-7 h-7 rounded-[var(--radius-sm)] shrink-0 transition-transform duration-150 group-hover:scale-105"
             />
             {!collapsed && (
               <div className="min-w-0">

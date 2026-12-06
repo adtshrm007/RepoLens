@@ -7,6 +7,7 @@ import HealthScoreBreakdown from "../Components/ui/HealthScoreBreakdown.jsx";
 import ExportModal from "../Components/ui/ExportModal.jsx";
 import { SeverityBars, SeverityDonut } from "../Components/ui/SeverityChart.jsx";
 import DependencyGraphWorkspace from "../Components/graph/DependencyGraphWorkspace.jsx";
+import { CweBadge } from "../Components/ui/Badge.jsx";
 import {
   PageHeader,
   Tabs,
@@ -358,7 +359,7 @@ function SecurityPanel({ findings = [], repoFullName, onInspectFile }) {
                   </div>
                   <div className="flex items-center gap-2 text-xs font-mono text-[var(--text-tertiary)] flex-wrap">
                     {f.cve && <Badge tone="danger" mono size="sm">{f.cve}</Badge>}
-                    {f.cwe && <Badge tone="info" mono size="sm">{f.cwe}</Badge>}
+                    <CweBadge cwe={f.cwe} />
                     {f.file && (
                       <span>
                         {f.file}

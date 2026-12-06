@@ -126,8 +126,8 @@ export default function EditorMockup() {
             {/* Left Sidebar Mirror */}
             <aside className="hidden lg:flex w-[224px] shrink-0 bg-[var(--surface-1)] border-r border-[var(--border-default)] flex-col">
               <div className="h-[var(--topbar-height)] px-4 flex items-center justify-between border-b border-[var(--border-subtle)]">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <img src={logo} alt="RepoLens" className="w-7 h-7 rounded-[var(--radius-sm)] shrink-0" />
+                <Link to="/" style={{ textDecoration: "none" }} className="flex items-center gap-2.5 min-w-0 group">
+                  <img src={logo} alt="RepoLens" className="w-7 h-7 rounded-[var(--radius-sm)] shrink-0 transition-transform group-hover:scale-105" />
                   <div className="min-w-0">
                     <div className="font-display text-xs font-bold tracking-[-0.01em] uppercase text-[var(--text-primary)] leading-tight truncate">
                       REPOLENS
@@ -136,7 +136,7 @@ export default function EditorMockup() {
                       SIGNAL // V3
                     </div>
                   </div>
-                </div>
+                </Link>
               </div>
 
               <div className="px-2.5 pt-3 pb-1">

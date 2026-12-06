@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import DashboardLayout from "../Components/common/DashboardLayout.jsx";
 import api from "../services/api.js";
+import { formatCwe } from "../utils/findingFormat.js";
 
 const SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
 const SEV_COLORS = {
@@ -49,6 +50,7 @@ function FindingItem({ finding }) {
   // Distinguish Dependency vs Source
   const isDep = finding.category === 'DEPENDENCY';
   const color = SEV_COLORS[finding.severity] || "#fff";
+  const cweInfo = formatCwe(finding.cwe);
 
   return (
     <div style={{ padding: "16px", border: "1px solid rgba(255,255,255,0.07)", background: "rgba(255,255,255,0.015)", borderLeft: `3px solid ${color}`, marginBottom: "12px", display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -78,7 +80,7 @@ function FindingItem({ finding }) {
         {/* Badges */}
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
           {finding.cve && <span style={{ fontFamily: "monospace", fontSize: "10px", padding: "3px 6px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#f87171" }}>CVE: {finding.cve}</span>}
-          {finding.cwe && <span style={{ fontFamily: "monospace", fontSize: "10px", padding: "3px 6px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#60a5fa" }}>CWE: {finding.cwe}</span>}
+          {cweInfo && <span title={cweInfo.name || cweInfo.label} style={{ fontFamily: "monospace", fontSize: "10px", padding: "3px 6px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#60a5fa" }}>{cweInfo.label}</span>}
           {finding.cvss && <span style={{ fontFamily: "monospace", fontSize: "10px", padding: "3px 6px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#eab308" }}>CVSS: {finding.cvss}</span>}
           {finding.confidence && <span style={{ fontFamily: "monospace", fontSize: "10px", padding: "3px 6px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)" }}>CONFIDENCE: {finding.confidence}</span>}
         </div>

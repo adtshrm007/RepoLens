@@ -7,8 +7,12 @@ export default function Footer() {
       <div className="max-w-[1320px] mx-auto grid grid-cols-1 md:grid-cols-12 gap-10 mb-14">
         {/* Brand */}
         <div className="md:col-span-4 space-y-4">
-          <div className="flex items-center gap-3">
-            <img src={logo} alt="RepoLens" className="w-7 h-7 rounded-[var(--radius-sm)] shrink-0" />
+          <Link
+            to="/"
+            style={{ textDecoration: "none" }}
+            className="inline-flex items-center gap-3 group"
+          >
+            <img src={logo} alt="RepoLens" className="w-7 h-7 rounded-[var(--radius-sm)] shrink-0 transition-transform duration-150 group-hover:scale-105" />
             <div className="leading-none">
               <div className="font-display font-bold tracking-[-0.02em] text-sm text-[var(--text-primary)] uppercase">
                 REPOLENS
@@ -17,7 +21,7 @@ export default function Footer() {
                 SIGNAL &amp; STRUCTURE
               </div>
             </div>
-          </div>
+          </Link>
           <p className="font-sans text-xs text-[var(--text-secondary)] leading-relaxed max-w-xs m-0">
             See Beyond the Code. Deterministic repository analysis, interactive dependency visualization, and security posture audits.
           </p>

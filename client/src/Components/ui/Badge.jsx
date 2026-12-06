@@ -1,3 +1,5 @@
+import { formatCwe } from "../../utils/findingFormat.js";
+
 const TONES = {
   neutral:
     "bg-[var(--surface-elevated)] text-[var(--text-secondary)] border-[var(--border-default)]",
@@ -29,10 +31,12 @@ export function Badge({
   size = "md",
   dot = false,
   className = "",
+  title,
   children,
 }) {
   return (
     <span
+      title={title}
       className={`inline-flex items-center font-mono font-semibold uppercase tracking-wider border rounded-[var(--radius-xs)] whitespace-nowrap leading-tight ${
         TONES[tone] || TONES.neutral
       } ${SIZES[size] || SIZES.md} ${className}`}
@@ -40,6 +44,36 @@ export function Badge({
       {dot && <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />}
       {children}
     </span>
+  );
+}
+
+export function CweBadge({ cwe, size = "sm" }) {
+  const cweInfo = formatCwe(cwe);
+  if (!cweInfo) return null;
+
+  const tooltip = cweInfo.name ? `${cweInfo.label}: ${cweInfo.name}` : cweInfo.label;
+
+  if (cweInfo.url) {
+    return (
+      <a
+        href={cweInfo.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
+        title={tooltip}
+        className="inline-flex hover:opacity-85 transition-opacity"
+      >
+        <Badge tone="info" mono size={size}>
+          {cweInfo.label}
+        </Badge>
+      </a>
+    );
+  }
+
+  return (
+    <Badge tone="info" mono size={size} title={tooltip}>
+      {cweInfo.label}
+    </Badge>
   );
 }
 
